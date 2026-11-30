@@ -25,4 +25,10 @@ class Department extends Model
     {
         return $this->hasMany(TeacherProfile::class);
     }
+
+    /** @return HasMany<TeacherProfile, $this> */
+    public function coordinators(): HasMany
+    {
+        return $this->hasMany(TeacherProfile::class, 'responsible_department_id');
+    }
 }

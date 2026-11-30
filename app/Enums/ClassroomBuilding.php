@@ -8,14 +8,16 @@ enum ClassroomBuilding: string
     case OFFICINA = 'officina';
     case SEDE_CENTRALE = 'sede centrale';
     case PALESTRA = 'palestra';
+    case PALESTRA_NUOVA = 'palestra nuova';
 
     public function label(): string
     {
-        return match($this) {
+        return match ($this) {
             self::PALAZZINA => 'Palazzina',
             self::OFFICINA => 'Officina',
             self::SEDE_CENTRALE => 'Sede Centrale',
             self::PALESTRA => 'Palestra',
+            self::PALESTRA_NUOVA => 'Palestra Nuova',
         };
     }
 

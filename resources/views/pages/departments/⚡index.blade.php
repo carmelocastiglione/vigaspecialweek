@@ -73,6 +73,7 @@ new class extends Component
         $this->authorize('viewAny', Department::class);
 
         $departments = Department::query()
+            ->with('coordinators.user')
             ->when($this->search, function ($query) {
                 $query->where('description', 'ilike', "%{$this->search}%");
             })
@@ -117,18 +118,20 @@ new class extends Component
             <flux:table :paginate="$departments">
                 <flux:table.columns>
                     <flux:table.column sortable :sorted="$sortField === 'description'" :direction="$sortDirection" wire:click="sortBy('description')">Descrizione</flux:table.column>
-                    <flux:table.column sortable :sorted="$sortField === 'internal_id'" :direction="$sortDirection" wire:click="sortBy('internal_id')">ID Interno</flux:table.column>
+                    <flux:table.column>Responsabile</flux:table.column>
                     <flux:table.column sortable :sorted="$sortField === 'created_at'" :direction="$sortDirection" wire:click="sortBy('created_at')">Data Creazione</flux:table.column>
                     <flux:table.column>Azioni</flux:table.column>
                 </flux:table.columns>
 
                 @foreach ($departments as $department)
-                    <flux:table.row>
+                    <flux:table.row wire:key="department-{{ $department->id }}">
                         <flux:table.cell class="font-semibold">
                             {{ $department->description }}
                         </flux:table.cell>
                         <flux:table.cell>
-                            {{ $department->internal_id }}
+                            @foreach ($department->coordinators as $coordinator)
+                                <div wire:key="department-{{ $department->id }}-responsible-{{ $coordinator->id }}">{{ $coordinator->user->name }} {{ $coordinator->user->surname }}</div>
+                            @endforeach
                         </flux:table.cell>
                         <flux:table.cell>
                             {{ $department->created_at->format('d/m/Y H:i') }}

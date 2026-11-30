@@ -7,7 +7,9 @@ enum ClassroomType: string
     case AULA = 'aula';
     case LAB_INFORMATICA = 'laboratorio informatica';
     case AULA_MAGNA = 'aula magna';
-    case PALESTRA = 'palestra';
+    case PALESTRA_VECCHIA = 'palestra vecchia';
+    case PALESTRA_NUOVA = 'palestra nuova';
+    case PALESTRINA = 'palestrina';
     case LAB_SCIENZE = 'laboratorio scienze';
     case ESTERNO = 'esterno';
     case BIBLIOTECA = 'biblioteca';
@@ -15,11 +17,13 @@ enum ClassroomType: string
 
     public function label(): string
     {
-        return match($this) {
+        return match ($this) {
             self::AULA => 'Aula',
             self::LAB_INFORMATICA => 'Laboratorio Informatica',
             self::AULA_MAGNA => 'Aula Magna',
-            self::PALESTRA => 'Palestra',
+            self::PALESTRA_VECCHIA => 'Palestra Vecchia',
+            self::PALESTRA_NUOVA => 'Palestra Nuova',
+            self::PALESTRINA => 'Palestrina',
             self::LAB_SCIENZE => 'Laboratorio Scienze',
             self::ESTERNO => 'Esterno',
             self::BIBLIOTECA => 'Biblioteca',

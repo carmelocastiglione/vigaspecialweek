@@ -91,6 +91,8 @@
                                 <li class="flex items-center justify-between gap-3 rounded-xl bg-zinc-50 p-3 text-sm text-zinc-700 dark:bg-zinc-800 dark:text-zinc-300"><span>Docenti senza assegnazioni:</span> <strong class="text-lg text-zinc-900 dark:text-white">{{ $teachersWithoutAssignments }}</strong></li>
                             @endif
                             <li class="flex items-center justify-between gap-3 rounded-xl bg-zinc-50 p-3 text-sm text-zinc-700 dark:bg-zinc-800 dark:text-zinc-300"><span>Classi senza studenti:</span> <strong class="text-lg text-zinc-900 dark:text-white">{{ $classesWithoutStudents }}</strong></li>
+                            <li class="flex items-center justify-between gap-3 rounded-xl bg-zinc-50 p-3 text-sm text-zinc-700 dark:bg-zinc-800 dark:text-zinc-300"><span>Classi senza coordinatore:</span> <strong class="text-lg text-zinc-900 dark:text-white">{{ $classesWithoutCoordinator }}</strong></li>
+                            <li class="flex items-center justify-between gap-3 rounded-xl bg-zinc-50 p-3 text-sm text-zinc-700 dark:bg-zinc-800 dark:text-zinc-300"><span>Dipartimenti senza coordinatore:</span> <strong class="text-lg text-zinc-900 dark:text-white">{{ $departmentsWithoutCoordinator }}</strong></li>
                             <li class="flex items-center justify-between gap-3 rounded-xl bg-zinc-50 p-3 text-sm text-zinc-700 dark:bg-zinc-800 dark:text-zinc-300"><span>Attività senza like:</span> <strong class="text-lg text-zinc-900 dark:text-white">{{ $activitiesWithoutLikes }}</strong></li>
                         </ul>
                     </flux:card>

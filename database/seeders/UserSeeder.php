@@ -18,10 +18,10 @@ class UserSeeder extends Seeder
      */
     public function run(): void
     {
-        $schoolClass = SchoolClass::query()->where('internal_id', '1A')->firstOrFail();
-        $department = Department::query()->where('internal_id', 'INF')->firstOrFail();
+        // $schoolClass = SchoolClass::query()->where('internal_id', '1A')->firstOrFail();
+        // $department = Department::query()->where('internal_id', 'INF')->firstOrFail();
 
-        $student = User::factory()->create([
+        /* $student = User::factory()->create([
             'name' => 'Studente',
             'surname' => 'Studente',
             'email' => 'studente@issvigano.org',
@@ -44,17 +44,17 @@ class UserSeeder extends Seeder
         ]);
 
         User::factory()->create([
-            'name' => 'Admin',
-            'surname' => 'Admin',
-            'email' => 'admin@issvigano.org',
-            'password' => Hash::make('vigaspecialweek'),
-        ])->assignRole('admin');
-
-        User::factory()->create([
             'name' => 'Carmelo',
             'surname' => 'Castiglione',
             'email' => 'carmelo.c.castiglione@gmail.com',
             'password' => null,
+        ])->assignRole('admin'); */
+
+        User::factory()->create([
+            'name' => 'Admin',
+            'surname' => 'Admin',
+            'email' => 'admin@issvigano.org',
+            'password' => Hash::make('vigaspecialweek'),
         ])->assignRole('admin');
     }
 }

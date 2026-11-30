@@ -45,6 +45,8 @@ class DashboardController extends Controller
             $data['teachersWithoutProfiles'] = User::role('teacher')->doesntHave('teacherProfile')->count();
             $data['studentsWithoutProfiles'] = User::role('student')->doesntHave('studentProfile')->count();
             $data['classesWithoutStudents'] = SchoolClass::doesntHave('studentProfiles')->count();
+            $data['classesWithoutCoordinator'] = SchoolClass::doesntHave('coordinators')->count();
+            $data['departmentsWithoutCoordinator'] = Department::doesntHave('coordinators')->count();
             $data['activitiesWithoutLikes'] = Activity::doesntHave('likedByUsers')->count();
             $data['teachersWithoutAssignments'] = $user->can('assignments.view')
                 ? User::role('teacher')->doesntHave('teacherProfile.teachingAssignments')->count()

@@ -16,13 +16,13 @@ class DatabaseSeeder extends Seeder
     {
         $this->call([
             RoleAndPermissionSeeder::class,
-            DepartmentSeeder::class,
-            CategorySeeder::class,
-            SubjectSeeder::class,
-            ClassroomSeeder::class,
-            SchoolClassSeeder::class,
+            // DepartmentSeeder::class,
+            // CategorySeeder::class,
+            // SubjectSeeder::class,
+            // ClassroomSeeder::class,
+            // SchoolClassSeeder::class,
             UserSeeder::class,
-            ActivitySeeder::class,
+            // ActivitySeeder::class,
         ]);
     }
 }

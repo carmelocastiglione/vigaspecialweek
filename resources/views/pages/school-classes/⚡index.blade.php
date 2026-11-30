@@ -73,6 +73,7 @@ new class extends Component
         $this->authorize('viewAny', SchoolClass::class);
 
         $schoolClasses = SchoolClass::query()
+            ->with('coordinators.user')
             ->when($this->search, function ($query) {
                 $query->where('description', 'ilike', "%{$this->search}%");
             })
@@ -117,10 +118,8 @@ new class extends Component
             <flux:table :paginate="$schoolClasses">
                 <flux:table.columns>
                     <flux:table.column sortable :sorted="$sortField === 'description'" :direction="$sortDirection" wire:click="sortBy('description')">Descrizione</flux:table.column>
-                    <flux:table.column sortable :sorted="$sortField === 'year'" :direction="$sortDirection" wire:click="sortBy('year')">Anno</flux:table.column>
-                    <flux:table.column sortable :sorted="$sortField === 'section'" :direction="$sortDirection" wire:click="sortBy('section')">Sezione</flux:table.column>
-                    <flux:table.column sortable :sorted="$sortField === 'internal_id'" :direction="$sortDirection" wire:click="sortBy('internal_id')">ID Interno</flux:table.column>
                     <flux:table.column >Indirizzo</flux:table.column>
+                    <flux:table.column>Coordinatore</flux:table.column>
                     <flux:table.column sortable :sorted="$sortField === 'created_at'" :direction="$sortDirection" wire:click="sortBy('created_at')">Data Creazione</flux:table.column>
                     <flux:table.column>Azioni</flux:table.column>
                 </flux:table.columns>
@@ -130,17 +129,13 @@ new class extends Component
                         <flux:table.cell class="font-semibold">
                             {{ $schoolClass->description }}
                         </flux:table.cell>
-                        <flux:table.cell class="font-semibold">
-                            {{ $schoolClass->year }}
-                        </flux:table.cell>
-                        <flux:table.cell class="font-semibold">
-                            {{ $schoolClass->section }}
-                        </flux:table.cell>
-                        <flux:table.cell>
-                            {{ $schoolClass->internal_id }}
-                        </flux:table.cell>
                         <flux:table.cell>
                             {{ $schoolClass->track?->label() }}
+                        </flux:table.cell>
+                        <flux:table.cell>
+                            @foreach ($schoolClass->coordinators as $coordinator)
+                                <div wire:key="coordinator-{{ $schoolClass->id }}-{{ $coordinator->id }}">{{ $coordinator->user->name }} {{ $coordinator->user->surname }}</div>
+                            @endforeach
                         </flux:table.cell>
                         <flux:table.cell>
                             {{ $schoolClass->created_at->format('d/m/Y H:i') }}

@@ -41,13 +41,16 @@ new class extends Component
 
     public bool $showEmptyModal = false;
 
+    public bool $deleteTeacherUsers = false;
+
     private const TYPES = [
         'categories' => ['label' => 'Categorie', 'model' => Category::class, 'available' => true],
         'classrooms' => ['label' => 'Aule', 'model' => Classroom::class, 'available' => true],
         'departments' => ['label' => 'Dipartimenti', 'model' => Department::class, 'available' => true],
         'subjects' => ['label' => 'Materie', 'model' => Subject::class, 'available' => true],
-        'school-classes' => ['label' => 'Classi', 'model' => SchoolClass::class, 'available' => false],
-        'teachers' => ['label' => 'Docenti', 'model' => TeacherProfile::class, 'available' => false],
+        'school-classes' => ['label' => 'Classi', 'model' => SchoolClass::class, 'available' => true],
+        'teachers' => ['label' => 'Docenti', 'model' => TeacherProfile::class, 'available' => true],
+        'department-coordinators' => ['label' => 'Coordinatori di dipartimento', 'model' => Department::class, 'available' => true],
         'students' => ['label' => 'Alunni', 'model' => StudentProfile::class, 'available' => false],
         'assignments' => ['label' => 'Assegnazioni docente-classe-materia', 'model' => TeachingAssignment::class, 'available' => false],
     ];
@@ -111,19 +114,20 @@ new class extends Component
 
     public function confirmEmpty(string $type): void
     {
-        abort_unless(isset(self::TYPES[$type]) && $this->step === 'selection', 404);
+        abort_unless(isset(self::TYPES[$type]) && $type !== 'department-coordinators' && $this->step === 'selection', 404);
         if ($type === 'assignments') {
             Gate::authorize('assignments.view');
             Gate::authorize('assignments.delete');
         }
 
+        $this->deleteTeacherUsers = false;
         $this->tableToEmpty = $type;
         $this->showEmptyModal = true;
     }
 
     public function emptyTable(TablePurgeService $purger): void
     {
-        abort_unless($this->showEmptyModal && $this->tableToEmpty !== null && isset(self::TYPES[$this->tableToEmpty]) && $this->step === 'selection', 403);
+        abort_unless($this->showEmptyModal && $this->tableToEmpty !== null && $this->tableToEmpty !== 'department-coordinators' && isset(self::TYPES[$this->tableToEmpty]) && $this->step === 'selection', 403);
 
         if ($this->tableToEmpty === 'assignments') {
             Gate::authorize('assignments.view');
@@ -131,12 +135,22 @@ new class extends Component
         }
 
         $type = self::TYPES[$this->tableToEmpty];
-        $result = $purger->purge(new $type['model']);
+        $deleteUsers = $this->tableToEmpty === 'teachers' && $this->deleteTeacherUsers;
+        if ($deleteUsers) {
+            Gate::authorize('users.delete');
+        }
+        $result = $purger->purge(new $type['model'], $deleteUsers, auth()->id());
         $this->showEmptyModal = false;
         $this->tableToEmpty = null;
+        $this->deleteTeacherUsers = false;
+
+        $message = "{$type['label']}: {$result['deleted']} record eliminati; {$result['blocked']} non eliminabili perché collegati ad altri dati.";
+        if ($deleteUsers) {
+            $message .= " Account utente eliminati: {$result['deleted_users']}.";
+        }
 
         Flux::toast(
-            text: "{$type['label']}: {$result['deleted']} record eliminati; {$result['blocked']} non eliminabili perché collegati ad altri dati.",
+            text: $message,
             variant: $result['blocked'] > 0 ? 'warning' : 'success',
         );
     }
@@ -145,7 +159,10 @@ new class extends Component
     {
         $types = [];
         foreach (self::TYPES as $key => $type) {
-            $types[$key] = $type + ['count' => $type['model']::query()->count()];
+            $count = $key === 'department-coordinators'
+                ? Department::has('coordinators')->count()
+                : $type['model']::query()->count();
+            $types[$key] = $type + ['count' => $count];
         }
 
         return [
@@ -170,7 +187,7 @@ new class extends Component
                     <div class="flex flex-wrap items-start justify-between gap-4">
                         <div>
                             <flux:heading size="lg">{{ $item['label'] }}</flux:heading>
-                            <flux:text>{{ $item['count'] }} record presenti</flux:text>
+                            <flux:text>{{ $item['count'] }} {{ $key === 'department-coordinators' ? ($item['count'] === 1 ? 'dipartimento con coordinatore' : 'dipartimenti con coordinatore') : 'record presenti' }}</flux:text>
                             <div class="mt-2">
                                 @if ($item['count'] === 0)
                                     <flux:badge color="amber">Da importare: nessun dato</flux:badge>
@@ -185,7 +202,7 @@ new class extends Component
                             @else
                                 <flux:badge>Formato CSV da definire</flux:badge>
                             @endif
-                            @if ($key !== 'assignments' || (auth()->user()->can('assignments.view') && auth()->user()->can('assignments.delete')))
+                            @if ($key !== 'department-coordinators' && ($key !== 'assignments' || (auth()->user()->can('assignments.view') && auth()->user()->can('assignments.delete'))))
                                 <flux:button variant="danger" wire:click="confirmEmpty('{{ $key }}')" :disabled="$item['count'] === 0">Svuota</flux:button>
                             @endif
                         </div>
@@ -197,7 +214,11 @@ new class extends Component
             <div class="space-y-5">
                 <flux:heading size="lg">Svuota {{ $tableToEmpty !== null ? $types[$tableToEmpty]['label'] : '' }}?</flux:heading>
                 <flux:text>Questa operazione è irreversibile. Verranno eliminati solo i record senza dati collegati; gli altri saranno conservati.</flux:text>
-                @if (in_array($tableToEmpty, ['teachers', 'students'], true))
+                @if ($tableToEmpty === 'teachers')
+                    <flux:checkbox wire:model="deleteTeacherUsers" label="Elimina anche gli account utente associati" />
+                    <flux:text>Se l'opzione non è selezionata, verranno eliminati solo i profili.</flux:text>
+                    <flux:text>Con questa opzione, i profili e gli account con altri ruoli, permessi o dati collegati (incluse sessioni e richieste di recupero password) saranno conservati.</flux:text>
+                @elseif ($tableToEmpty === 'students')
                     <flux:text>Verranno eliminati i profili, non gli account utente associati.</flux:text>
                 @endif
                 <div class="flex justify-end gap-3">
@@ -256,10 +277,14 @@ new class extends Component
             @if ($step === 'upload')
                 <flux:text>CSV UTF-8 separato da punto e virgola, massimo 2 MB e 5.000 record. Intestazioni, nell'ordine:</flux:text>
                 <code class="block overflow-x-auto rounded bg-zinc-100 p-3 text-sm dark:bg-zinc-800">{{ implode(';', $headers) }}</code>
-                @if ($type === 'departments')
-                    <flux:text>Il coordinatore deve già esistere come docente. Lascia il codice vuoto per importare prima i dipartimenti; un valore vuoto non modifica eventuali coordinatori esistenti.</flux:text>
-                @elseif ($type === 'subjects')
+                @if ($type === 'subjects')
                     <flux:text>Importa prima i dipartimenti: il loro codice deve corrispondere a id_dipartimento.</flux:text>
+                @elseif ($type === 'school-classes')
+                    <flux:text>Il codice classe deve contenere un anno da 1 a 5 seguito da una lettera, ad esempio 1A. L'indirizzo deve essere un codice di tre lettere, ad esempio INF, MEC, ELE o AFM.</flux:text>
+                @elseif ($type === 'teachers')
+                    <flux:text>Importa prima i dipartimenti e le classi di cui sono coordinatori i docenti. CF e data di nascita sono ignorati. I campi facoltativi vuoti cancellano i valori esistenti, tranne no_prima ora, che resta invariato; per i nuovi docenti il suo valore predefinito è false. I booleani accettano true, false, 1 e 0.</flux:text>
+                @elseif ($type === 'department-coordinators')
+                    <flux:text>Importa prima i dipartimenti e i docenti. I codici devono corrispondere ai rispettivi ID interni. Il coordinatore sostituisce quelli esistenti e viene trasferito se già responsabile di un altro dipartimento. Un codice docente vuoto rimuove i coordinatori del dipartimento.</flux:text>
                 @elseif ($type === 'classrooms')
                     <flux:text>Per gli edifici, base corrisponde a sede centrale; per il tipo di aula, N corrisponde ad aula. Gli altri valori devono corrispondere a quelli dell'applicazione.</flux:text>
                 @endif

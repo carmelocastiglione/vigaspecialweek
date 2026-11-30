@@ -2,6 +2,7 @@
 
 use App\Models\Activity;
 use App\Models\Deadline;
+use App\Models\Department;
 use App\Models\SchoolClass;
 use App\Models\StudentProfile;
 use App\Models\Subject;
@@ -72,6 +73,58 @@ it('does not expose assignment indicators to an admin without assignment access'
     $this->actingAs($admin)->get(route('dashboard'))
         ->assertDontSee('Docenti senza assegnazioni')
         ->assertViewHas('teachersWithoutAssignments', null);
+});
+
+it('counts classes without coordinators for administrators', function () {
+    $this->seed(RoleAndPermissionSeeder::class);
+    $admin = User::factory()->create();
+    $admin->assignRole('admin');
+
+    $this->actingAs($admin)->get(route('dashboard'))
+        ->assertSee('Classi senza coordinatore:')
+        ->assertViewHas('classesWithoutCoordinator', 0);
+
+    $coordinated = SchoolClass::factory()->create();
+    $uncoordinated = SchoolClass::factory()->create();
+    SchoolClass::factory()->create();
+    TeacherProfile::factory()->count(2)->create(['coordinator_class_id' => $coordinated->id]);
+    $teacher = TeacherProfile::factory()->create(['coordinator_class_id' => null]);
+    $teacher->teachingAssignments()->create(['school_class_id' => $uncoordinated->id, 'subject_id' => Subject::factory()->create()->id]);
+
+    $this->actingAs($admin)->get(route('dashboard'))
+        ->assertSeeHtml('<span>Classi senza coordinatore:</span> <strong class="text-lg text-zinc-900 dark:text-white">2</strong>')
+        ->assertViewHas('classesWithoutCoordinator', 2);
+
+    $teacher->user->assignRole('teacher');
+    $this->actingAs($teacher->user)->get(route('dashboard'))
+        ->assertDontSee('Classi senza coordinatore:')
+        ->assertViewMissing('classesWithoutCoordinator');
+});
+
+it('counts departments without coordinators for administrators', function () {
+    $this->seed(RoleAndPermissionSeeder::class);
+    $admin = User::factory()->create();
+    $admin->assignRole('admin');
+
+    $this->actingAs($admin)->get(route('dashboard'))
+        ->assertViewHas('departmentsWithoutCoordinator', 0);
+
+    $coordinated = Department::factory()->create();
+    $uncoordinated = Department::factory()->create();
+    Department::factory()->create();
+    $teachers = TeacherProfile::factory()->count(2)->create([
+        'department_id' => $uncoordinated->id,
+        'responsible_department_id' => $coordinated->id,
+    ]);
+
+    $this->actingAs($admin)->get(route('dashboard'))
+        ->assertSeeHtml('<span>Dipartimenti senza coordinatore:</span> <strong class="text-lg text-zinc-900 dark:text-white">2</strong>')
+        ->assertViewHas('departmentsWithoutCoordinator', 2);
+
+    $teachers[0]->user->assignRole('teacher');
+    $this->actingAs($teachers[0]->user)->get(route('dashboard'))
+        ->assertDontSee('Dipartimenti senza coordinatore:')
+        ->assertViewMissing('departmentsWithoutCoordinator');
 });
 
 it('compares likes from the last seven calendar days with the previous seven', function () {

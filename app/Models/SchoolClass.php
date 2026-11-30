@@ -44,4 +44,10 @@ class SchoolClass extends Model
     {
         return $this->hasMany(StudentProfile::class);
     }
+
+    /** @return HasMany<TeacherProfile, $this> */
+    public function coordinators(): HasMany
+    {
+        return $this->hasMany(TeacherProfile::class, 'coordinator_class_id');
+    }
 }

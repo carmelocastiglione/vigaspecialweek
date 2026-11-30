@@ -2,6 +2,9 @@
 
 2026-11-30:
 - Gli studenti vedono solamente le attività di potenziamento a cui mettere like.
+- Sistemazione importazione CSV: 
+    - Eliminata la colonna "id coordinatore" dal file dei dipartimenti, i coordinatori dei dipartimenti devono essere importati separatamente
+    - Modificato l'indirizzo delle classi per il biennio dal file delle classi, togliendo ITC e ITT e lasciando solo la parte principale dell'indirizzo (TUR, INF, etc anche per il biennio)
 
 2026-11-19:
 - Fix eliminazione dipartimento quando vi sono docenti assegnati

@@ -1,5 +1,6 @@
 <?php
 
+use App\Models\Activity;
 use App\Models\Category;
 use App\Models\Classroom;
 use App\Models\Department;
@@ -12,6 +13,7 @@ use App\Models\TeacherProfile;
 use App\Models\User;
 use Database\Seeders\RoleAndPermissionSeeder;
 use Illuminate\Http\UploadedFile;
+use Illuminate\Support\Facades\DB;
 use Livewire\Livewire;
 use Spatie\Permission\Models\Role;
 
@@ -208,6 +210,107 @@ it('preserves linked profiles, classes and assignments without deleting their us
     $this->assertDatabaseHas('recovery_recommendations', ['teaching_assignment_id' => $assignment->id, 'student_profile_id' => $student->id]);
 });
 
+it('optionally deletes only teachers and their unlinked users together', function () {
+    $admin = importAdmin();
+    $freeTeacher = TeacherProfile::factory()->create();
+    $freeTeacher->user->assignRole('teacher');
+    $multiRole = TeacherProfile::factory()->create();
+    $multiRole->user->assignRole(['teacher', 'student']);
+    $linkedUser = TeacherProfile::factory()->create();
+    $activity = Activity::factory()->create(['user_id' => $linkedUser->user_id]);
+    $linkedProfile = TeacherProfile::factory()->create();
+    $linkedProfile->teachingAssignments()->create([
+        'school_class_id' => SchoolClass::factory()->create()->id,
+        'subject_id' => Subject::factory()->create()->id,
+    ]);
+    $adminProfile = TeacherProfile::factory()->create(['user_id' => $admin->id]);
+
+    Livewire::actingAs($admin)->test('pages::imports.index')
+        ->call('confirmEmpty', 'teachers')
+        ->assertSet('deleteTeacherUsers', false)
+        ->assertSee('Elimina anche gli account utente associati')
+        ->set('deleteTeacherUsers', true)
+        ->call('emptyTable')
+        ->assertDispatched('toast-show', fn ($event, $params) => $params['slots']['text'] === 'Docenti: 1 record eliminati; 4 non eliminabili perché collegati ad altri dati. Account utente eliminati: 1.');
+
+    $this->assertModelMissing($freeTeacher);
+    $this->assertDatabaseMissing('users', ['id' => $freeTeacher->user_id]);
+    $this->assertDatabaseMissing('model_has_roles', ['model_type' => $freeTeacher->user->getMorphClass(), 'model_id' => $freeTeacher->user_id]);
+    foreach ([$multiRole, $linkedUser, $linkedProfile, $adminProfile] as $teacher) {
+        $this->assertModelExists($teacher);
+        $this->assertDatabaseHas('users', ['id' => $teacher->user_id]);
+    }
+    $this->assertModelExists($activity);
+});
+
+it('resets the account deletion option between confirmations and other table types', function () {
+    $admin = importAdmin();
+    $teacher = TeacherProfile::factory()->create();
+    Category::factory()->create();
+    $component = Livewire::actingAs($admin)->test('pages::imports.index')
+        ->call('confirmEmpty', 'teachers')
+        ->set('deleteTeacherUsers', true)
+        ->set('showEmptyModal', false)
+        ->call('confirmEmpty', 'categories')
+        ->assertSet('deleteTeacherUsers', false)
+        ->assertDontSee('Elimina anche gli account utente associati')
+        ->set('deleteTeacherUsers', true)
+        ->call('emptyTable');
+
+    $component->call('confirmEmpty', 'teachers')
+        ->assertSet('deleteTeacherUsers', false)
+        ->call('emptyTable');
+
+    $this->assertModelMissing($teacher);
+    $this->assertDatabaseHas('users', ['id' => $teacher->user_id]);
+});
+
+it('preserves teachers whose users have other profiles, permissions or authentication data', function () {
+    $admin = importAdmin();
+    $withStudentProfile = TeacherProfile::factory()->create();
+    StudentProfile::factory()->create(['user_id' => $withStudentProfile->user_id]);
+    $withPermission = TeacherProfile::factory()->create();
+    $withPermission->user->givePermissionTo('users.view');
+    $withSession = TeacherProfile::factory()->create();
+    DB::table('sessions')->insert([
+        'id' => 'teacher-session',
+        'user_id' => $withSession->user_id,
+        'payload' => '',
+        'last_activity' => 1,
+    ]);
+    $withReset = TeacherProfile::factory()->create();
+    DB::table('password_reset_tokens')->insert([
+        'email' => $withReset->user->email,
+        'token' => 'reset-token',
+    ]);
+
+    Livewire::actingAs($admin)->test('pages::imports.index')
+        ->call('confirmEmpty', 'teachers')
+        ->set('deleteTeacherUsers', true)
+        ->call('emptyTable')
+        ->assertDispatched('toast-show', fn ($event, $params) => $params['slots']['text'] === 'Docenti: 0 record eliminati; 4 non eliminabili perché collegati ad altri dati. Account utente eliminati: 0.');
+
+    foreach ([$withStudentProfile, $withPermission, $withSession, $withReset] as $teacher) {
+        $this->assertModelExists($teacher);
+        $this->assertDatabaseHas('users', ['id' => $teacher->user_id]);
+    }
+});
+
+it('deletes eligible teacher accounts across multiple batches', function () {
+    $admin = importAdmin();
+    TeacherProfile::factory()->count(201)->create();
+
+    Livewire::actingAs($admin)->test('pages::imports.index')
+        ->call('confirmEmpty', 'teachers')
+        ->set('deleteTeacherUsers', true)
+        ->call('emptyTable')
+        ->assertDispatched('toast-show', fn ($event, $params) => $params['slots']['text'] === 'Docenti: 201 record eliminati; 0 non eliminabili perché collegati ad altri dati. Account utente eliminati: 201.');
+
+    $this->assertDatabaseCount('teacher_profiles', 0);
+    $this->assertDatabaseCount('users', 1);
+    $this->assertModelExists($admin);
+});
+
 it('previews and imports valid categories, updates existing entries and reports invalid rows', function () {
     $admin = importAdmin();
     Category::create(['internal_id' => 'AR1', 'description' => 'Vecchia']);
@@ -305,22 +408,164 @@ it('maps classroom values and rejects unknown legacy values', function () {
     $this->assertDatabaseMissing('classrooms', ['internal_id' => 'T_02']);
 });
 
-it('resolves department coordinators and reports missing teachers', function () {
+it('imports both the new gym and existing gym buildings', function () {
     $admin = importAdmin();
-    $teacher = TeacherProfile::factory()->create(['internal_id' => 'D091']);
+    $file = importCsv("ID_aula;Descrizione;Capienza;Piano;Edificio;Tipo_aula\n"
+        ."T_01;Aula 1;25;terra;palestra nuova;N\n"
+        ."T_02;Aula 2;25;terra;palestra;N\n");
+
+    Livewire::actingAs($admin)->test('pages::imports.index')
+        ->call('selectType', 'classrooms')
+        ->set('file', $file)
+        ->call('checkFile')
+        ->assertSee('2 validi')
+        ->call('import')
+        ->assertSee('2 inseriti');
+
+    $this->assertDatabaseHas('classrooms', ['internal_id' => 'T_01', 'building' => 'palestra nuova']);
+    $this->assertDatabaseHas('classrooms', ['internal_id' => 'T_02', 'building' => 'palestra']);
+});
+
+it('imports classroom type A as altro and rejects unknown types', function () {
+    $admin = importAdmin();
+    $file = importCsv("ID_aula;Descrizione;Capienza;Piano;Edificio;Tipo_aula\n"
+        ."T_01;Aula 1;25;terra;base;A\n"
+        ."T_02;Aula 2;25;terra;base;altro\n"
+        ."T_03;Aula 3;25;terra;base;X\n");
+
+    Livewire::actingAs($admin)->test('pages::imports.index')
+        ->call('selectType', 'classrooms')
+        ->set('file', $file)
+        ->call('checkFile')
+        ->assertSee('2 validi')
+        ->assertSee('Record 4')
+        ->call('import')
+        ->assertSee('2 inseriti')
+        ->assertSee('1 scartati');
+
+    $this->assertDatabaseHas('classrooms', ['internal_id' => 'T_01', 'type' => 'altro']);
+    $this->assertDatabaseHas('classrooms', ['internal_id' => 'T_02', 'type' => 'altro']);
+    $this->assertDatabaseMissing('classrooms', ['internal_id' => 'T_03']);
+});
+
+it('imports laboratory classroom type codes', function () {
+    $admin = importAdmin();
+    $file = importCsv("ID_aula;Descrizione;Capienza;Piano;Edificio;Tipo_aula\n"
+        ."T_01;Aula 1;25;terra;base;l1\n"
+        ."T_02;Aula 2;25;terra;base;L1\n"
+        ."T_03;Aula 3;25;terra;base;l2\n"
+        ."T_04;Aula 4;25;terra;base;L2\n"
+        ."T_05;Aula 5;25;terra;base;L3\n");
+
+    Livewire::actingAs($admin)->test('pages::imports.index')
+        ->call('selectType', 'classrooms')
+        ->set('file', $file)
+        ->call('checkFile')
+        ->assertSee('4 validi')
+        ->assertSee('Record 6')
+        ->call('import')
+        ->assertSee('4 inseriti')
+        ->assertSee('1 scartati');
+
+    $this->assertDatabaseHas('classrooms', ['internal_id' => 'T_01', 'type' => 'laboratorio informatica']);
+    $this->assertDatabaseHas('classrooms', ['internal_id' => 'T_02', 'type' => 'laboratorio informatica']);
+    $this->assertDatabaseHas('classrooms', ['internal_id' => 'T_03', 'type' => 'laboratorio scienze']);
+    $this->assertDatabaseHas('classrooms', ['internal_id' => 'T_04', 'type' => 'laboratorio scienze']);
+    $this->assertDatabaseMissing('classrooms', ['internal_id' => 'T_05']);
+});
+
+it('imports auditorium and gym classroom type codes', function () {
+    $admin = importAdmin();
+    $file = importCsv("ID_aula;Descrizione;Capienza;Piano;Edificio;Tipo_aula\n"
+        ."T_01;Aula 1;25;terra;base;M\n"
+        ."T_02;Aula 2;25;terra;base;p1\n"
+        ."T_03;Aula 3;25;terra;base;p2\n"
+        ."T_04;Aula 4;25;terra;base;p3\n"
+        ."T_05;Aula 5;25;terra;base;P4\n"
+        ."T_06;Aula 6;25;terra;base;palestra vecchia\n"
+        ."T_07;Aula 7;25;terra;base;palestra\n");
+
+    Livewire::actingAs($admin)->test('pages::imports.index')
+        ->call('selectType', 'classrooms')
+        ->set('file', $file)
+        ->call('checkFile')
+        ->assertSee('6 validi')
+        ->assertSee('Record 6')
+        ->call('import')
+        ->assertSee('6 inseriti')
+        ->assertSee('1 scartati');
+
+    $this->assertDatabaseHas('classrooms', ['internal_id' => 'T_01', 'type' => 'aula magna']);
+    $this->assertDatabaseHas('classrooms', ['internal_id' => 'T_02', 'type' => 'palestra nuova']);
+    $this->assertDatabaseHas('classrooms', ['internal_id' => 'T_03', 'type' => 'palestra vecchia']);
+    $this->assertDatabaseHas('classrooms', ['internal_id' => 'T_04', 'type' => 'palestrina']);
+    $this->assertDatabaseMissing('classrooms', ['internal_id' => 'T_05']);
+    $this->assertDatabaseHas('classrooms', ['internal_id' => 'T_06', 'type' => 'palestra vecchia']);
+    $this->assertDatabaseHas('classrooms', ['internal_id' => 'T_07', 'type' => 'palestra vecchia']);
+    expect(Classroom::where('internal_id', 'T_03')->firstOrFail()->type->label())->toBe('Palestra Vecchia');
+});
+
+it('imports classroom floor labels and rejects unknown floors', function () {
+    $admin = importAdmin();
+    $file = importCsv("ID_aula;Descrizione;Capienza;Piano;Edificio;Tipo_aula\n"
+        ."T_01;Aula 1;25; Piano Terra ;base;N\n"
+        ."T_02;Aula 2;25;primo piano;base;N\n"
+        ."T_03;Aula 3;25;SECONDO PIANO;base;N\n"
+        ."T_04;Aula 4;25;Terzo Piano;base;N\n"
+        ."T_05;Aula 5;25;Seminterrato;base;N\n"
+        ."T_06;Aula 6;25;secondo;base;N\n"
+        ."T_07;Aula 7;25;quarto piano;base;N\n");
+
+    Livewire::actingAs($admin)->test('pages::imports.index')
+        ->call('selectType', 'classrooms')
+        ->set('file', $file)
+        ->call('checkFile')
+        ->assertSee('6 validi')
+        ->assertSee('Record 8')
+        ->call('import')
+        ->assertSee('6 inseriti')
+        ->assertSee('1 scartati');
+
+    foreach (['T_01' => 'terra', 'T_02' => 'primo', 'T_03' => 'secondo', 'T_04' => 'terzo', 'T_05' => 'seminterrato', 'T_06' => 'secondo'] as $id => $floor) {
+        $this->assertDatabaseHas('classrooms', ['internal_id' => $id, 'floor' => $floor]);
+    }
+    $this->assertDatabaseMissing('classrooms', ['internal_id' => 'T_07']);
+});
+
+it('imports officina informatica as the officina floor', function () {
+    $admin = importAdmin();
+    $file = importCsv("ID_aula;Descrizione;Capienza;Piano;Edificio;Tipo_aula\n"
+        ."T_01;Aula 1;25; OFFICINA INFORMATICA ;base;N\n"
+        ."T_02;Aula 2;25;officina;base;N\n"
+        ."T_03;Aula 3;25;officina sconosciuta;base;N\n");
+
+    Livewire::actingAs($admin)->test('pages::imports.index')
+        ->call('selectType', 'classrooms')
+        ->set('file', $file)
+        ->call('checkFile')
+        ->assertSee('2 validi')
+        ->assertSee('Record 4')
+        ->call('import')
+        ->assertSee('2 inseriti')
+        ->assertSee('1 scartati');
+
+    $this->assertDatabaseHas('classrooms', ['internal_id' => 'T_01', 'floor' => 'officina']);
+    $this->assertDatabaseHas('classrooms', ['internal_id' => 'T_02', 'floor' => 'officina']);
+    $this->assertDatabaseMissing('classrooms', ['internal_id' => 'T_03']);
+});
+
+it('rejects the old department csv format with a coordinator column', function () {
+    $admin = importAdmin();
 
     Livewire::actingAs($admin)->test('pages::imports.index')
         ->call('selectType', 'departments')
-        ->set('file', importCsv("ID_dipartimento;Descrizione;id_doc_coord\nDip9;SCIENZE MOTORIE;D091\nDip2;LINGUE;D999\n"))
+        ->assertSee('id_dipartimento;descrizione')
+        ->set('file', importCsv("ID_dipartimento;Descrizione;id_doc_coord\nDip9;SCIENZE MOTORIE;D091\n"))
         ->call('checkFile')
-        ->assertSee('Record 3')
-        ->call('import')
-        ->assertSee('1 inseriti')
-        ->assertSee('1 scartati');
+        ->assertHasErrors('file')
+        ->assertSee('Intestazione non valida');
 
-    $department = Department::where('internal_id', 'Dip9')->firstOrFail();
-    $this->assertDatabaseHas('teacher_profiles', ['id' => $teacher->id, 'responsible_department_id' => $department->id]);
-    $this->assertDatabaseMissing('departments', ['internal_id' => 'Dip2']);
+    $this->assertDatabaseMissing('departments', ['internal_id' => 'Dip9']);
 });
 
 it('rechecks subject references at confirmation and skips those that no longer exist', function () {
@@ -352,23 +597,370 @@ it('imports subjects linked to existing departments', function () {
     $this->assertDatabaseHas('subjects', ['internal_id' => 'MATE', 'department_id' => $department->id]);
 });
 
-it('does not replace an existing department coordinator on conflict', function () {
+it('imports school class codes and links existing classes without an internal id', function () {
+    $admin = importAdmin();
+    $existing = SchoolClass::factory()->create(['internal_id' => '1A', 'description' => '1A', 'year' => 1, 'section' => 'A', 'track' => 'afm']);
+    $unlinked = SchoolClass::factory()->create(['internal_id' => null, 'description' => 'Classe 2B', 'year' => 2, 'section' => 'B']);
+    $student = StudentProfile::factory()->create(['school_class_id' => $unlinked->id]);
+    $file = importCsv("id_classe;indirizzo\n1A;ELE\n2b;MEC\n3C;INF\n4D;AFM\n5E;RIM\n1F;TUR\n2G;GRA\n");
+
+    $component = Livewire::actingAs($admin)->test('pages::imports.index')
+        ->call('selectType', 'school-classes')
+        ->assertSee('id_classe;indirizzo')
+        ->set('file', $file)
+        ->call('checkFile')
+        ->assertSee('7 validi');
+
+    $this->assertDatabaseHas('school_classes', ['id' => $existing->id, 'track' => 'afm']);
+    $this->assertDatabaseHas('school_classes', ['id' => $unlinked->id, 'internal_id' => null]);
+
+    $component->call('import')->assertSee('5 inseriti')->assertSee('2 aggiornati');
+
+    $this->assertDatabaseHas('school_classes', ['id' => $existing->id, 'internal_id' => '1A', 'description' => '1A', 'year' => 1, 'section' => 'A', 'track' => 'elettronica']);
+    $this->assertDatabaseHas('school_classes', ['id' => $unlinked->id, 'internal_id' => '2B', 'description' => '2B', 'year' => 2, 'section' => 'B', 'track' => 'meccatronica']);
+    $this->assertDatabaseHas('student_profiles', ['id' => $student->id, 'school_class_id' => $unlinked->id]);
+    foreach (['3C' => 'informatica', '4D' => 'afm', '5E' => 'rim', '1F' => 'turistico', '2G' => 'grafica'] as $id => $track) {
+        $this->assertDatabaseHas('school_classes', ['internal_id' => $id, 'description' => $id, 'track' => $track]);
+    }
+});
+
+it('reports invalid, duplicate and conflicting school class records', function () {
+    $admin = importAdmin();
+    $existing = SchoolClass::factory()->create(['internal_id' => 'OLD', 'description' => 'Classe 3A', 'year' => 3, 'section' => 'A']);
+    $descriptionConflict = SchoolClass::factory()->create(['internal_id' => null, 'description' => '4A', 'year' => 4, 'section' => 'B']);
+    $file = importCsv("id_classe;indirizzo\n1A;inf\n1a;ELE\n6A;INF\n2AB;AFM\n2A;XYZ\n3A;INF\n4A;INF\n5B;\n");
+
+    Livewire::actingAs($admin)->test('pages::imports.index')
+        ->call('selectType', 'school-classes')
+        ->set('file', $file)
+        ->call('checkFile')
+        ->assertSee('1 validi')
+        ->assertSee('7 con errori')
+        ->assertSee('Record 3')
+        ->assertSee('Record 7')
+        ->assertSee('Record 8')
+        ->call('import')
+        ->assertSee('1 inseriti')
+        ->assertSee('7 scartati');
+
+    $this->assertDatabaseHas('school_classes', ['internal_id' => '1A', 'track' => 'informatica']);
+    $this->assertDatabaseHas('school_classes', ['id' => $existing->id, 'internal_id' => 'OLD', 'description' => 'Classe 3A']);
+    $this->assertDatabaseHas('school_classes', ['id' => $descriptionConflict->id, 'description' => '4A']);
+    $this->assertDatabaseMissing('school_classes', ['internal_id' => '3A']);
+    $this->assertDatabaseMissing('school_classes', ['internal_id' => '4A']);
+});
+
+it('rechecks school class conflicts before importing', function () {
+    $admin = importAdmin();
+    $component = Livewire::actingAs($admin)->test('pages::imports.index')
+        ->call('selectType', 'school-classes')
+        ->set('file', importCsv("id_classe;indirizzo\n1A;INF\n"))
+        ->call('checkFile')
+        ->assertSee('1 validi');
+
+    $existing = SchoolClass::factory()->create(['internal_id' => 'OLD', 'description' => 'Classe 1A', 'year' => 1, 'section' => 'A']);
+    $component->call('import')->assertSee('Nessun record importato')->assertSee('1 scartati');
+
+    $this->assertDatabaseHas('school_classes', ['id' => $existing->id, 'internal_id' => 'OLD']);
+    $this->assertDatabaseMissing('school_classes', ['internal_id' => '1A']);
+});
+
+it('imports teacher users and profiles with their related records', function () {
+    $admin = importAdmin();
+    $department = Department::factory()->create(['internal_id' => 'INF']);
+    $responsibleDepartment = Department::factory()->create(['internal_id' => 'ELE']);
+    $schoolClass = SchoolClass::factory()->create(['internal_id' => '1A']);
+    $file = importCsv("ID_docente;Email;COGNOME ;NOME;CF;Data_nascita;ID_dipartimento;Ruolo;Indeterminato;id_classe_coord;id_resp_dip;no_prima ora;ore_servizio\n"
+        ."D1;docente@example.test;Rossi;Anna;IGNORATO;non valida;INF;DOCENTE;true;1A;ELE;true;18\n"
+        ."D2;itp@example.test;Verdi;Luca;;;INF;ITP;false;;;0;12\n"
+        ."D3;altro@example.test;Bianchi;Sara;;;INF;;;;;;\n");
+
+    $component = Livewire::actingAs($admin)->test('pages::imports.index')
+        ->call('selectType', 'teachers')
+        ->assertSee('id_docente;email;cognome;nome;cf;data_nascita;id_dipartimento;ruolo;indeterminato;id_classe_coord;id_resp_dip;no_prima ora;ore_servizio')
+        ->set('file', $file)
+        ->call('checkFile')
+        ->assertSee('3 validi');
+
+    $this->assertDatabaseMissing('users', ['email' => 'docente@example.test']);
+    $component->call('import')->assertSee('3 inseriti');
+
+    $user = User::where('email', 'docente@example.test')->firstOrFail();
+    expect($user->hasRole('teacher'))->toBeTrue();
+    $this->assertDatabaseHas('users', ['id' => $user->id, 'name' => 'Anna', 'surname' => 'Rossi', 'password' => null]);
+    $this->assertDatabaseHas('teacher_profiles', ['user_id' => $user->id, 'internal_id' => 'D1', 'department_id' => $department->id, 'coordinator_class_id' => $schoolClass->id, 'responsible_department_id' => $responsibleDepartment->id, 'job' => 'docente', 'contract' => 'indeterminato', 'no_first_hour' => true, 'hours' => 18]);
+    $itp = User::where('email', 'itp@example.test')->firstOrFail();
+    $this->assertDatabaseHas('teacher_profiles', ['user_id' => $itp->id, 'job' => 'itp', 'contract' => 'determinato', 'no_first_hour' => false, 'hours' => 12]);
+    $other = User::where('email', 'altro@example.test')->firstOrFail();
+    $this->assertDatabaseHas('teacher_profiles', ['user_id' => $other->id, 'job' => null, 'contract' => null, 'no_first_hour' => false, 'hours' => null]);
+});
+
+it('updates teacher accounts and links existing users while preserving their other roles', function () {
+    $admin = importAdmin();
+    $department = Department::factory()->create(['internal_id' => 'INF']);
+    $user = User::factory()->create(['email' => 'old@example.test', 'email_verified_at' => now()]);
+    $user->assignRole('admin');
+    $teacher = TeacherProfile::factory()->create(['user_id' => $user->id, 'internal_id' => 'D1', 'department_id' => $department->id, 'contract' => 'indeterminato', 'coordinator_class_id' => SchoolClass::factory()->create()->id, 'responsible_department_id' => $department->id, 'no_first_hour' => true, 'hours' => 18]);
+    $existingUser = User::factory()->create(['email' => 'existing@example.test']);
+    $file = importCsv("ID_docente;Email;COGNOME;NOME;CF;Data_nascita;ID_dipartimento;Ruolo;Indeterminato;id_classe_coord;id_resp_dip;no_prima ora;ore_servizio\n"
+        ."D1;new@example.test;Rossi;Anna;;;INF;ITP;;;;;\n"
+        ."D2;existing@example.test;Verdi;Luca;;;INF;docente;1;;;;\n");
+
+    Livewire::actingAs($admin)->test('pages::imports.index')
+        ->call('selectType', 'teachers')
+        ->set('file', $file)
+        ->call('checkFile')
+        ->assertSee('2 validi')
+        ->call('import')
+        ->assertSee('1 inseriti')
+        ->assertSee('1 aggiornati');
+
+    $this->assertDatabaseHas('users', ['id' => $user->id, 'email' => 'new@example.test', 'name' => 'Anna', 'surname' => 'Rossi', 'email_verified_at' => null]);
+    $this->assertDatabaseHas('teacher_profiles', ['id' => $teacher->id, 'contract' => null, 'coordinator_class_id' => null, 'responsible_department_id' => null, 'no_first_hour' => true, 'hours' => null, 'job' => 'itp']);
+    expect($user->fresh()->hasAllRoles(['admin', 'teacher']))->toBeTrue();
+    expect($existingUser->fresh()->hasRole('teacher'))->toBeTrue();
+    $this->assertDatabaseHas('teacher_profiles', ['user_id' => $existingUser->id, 'internal_id' => 'D2', 'contract' => 'indeterminato']);
+});
+
+it('rejects invalid teacher rows and conflicting accounts without modifying them', function () {
+    $admin = importAdmin();
+    $department = Department::factory()->create(['internal_id' => 'INF']);
+    $teacher = TeacherProfile::factory()->create(['internal_id' => 'D1', 'department_id' => $department->id]);
+    $other = User::factory()->create(['email' => 'other@example.test']);
+    $student = StudentProfile::factory()->create();
+    $studentEmail = $student->user->email;
+    $file = importCsv("ID_docente;Email;COGNOME;NOME;CF;Data_nascita;ID_dipartimento;Ruolo;Indeterminato;id_classe_coord;id_resp_dip;no_prima ora;ore_servizio\n"
+        ."D1;other@example.test;Rossi;Anna;;;INF;docente;true;;;;\n"
+        ."D2;{$studentEmail};Verdi;Luca;;;INF;docente;true;;;;\n"
+        ."D3;unknown@example.test;A;B;;;MISSING;docente;true;;;;\n"
+        ."D4;bad@example.test;A;B;;;INF;docente;forse;;;;\n"
+        ."D5;bad2@example.test;A;B;;;INF;docente;true;;;forse;18\n"
+        ."D6;bad3@example.test;A;B;;;INF;docente;true;MISSING;;false;18\n"
+        ."D7;bad4@example.test;A;B;;;INF;docente;true;;MISSING;false;18\n"
+        ."D8;bad5@example.test;A;B;;;INF;docente;true;;;false;abc\n"
+        ."D9;good@example.test;A;B;;;INF;docente;true;;;false;18\n"
+        ."D10;GOOD@example.test;A;B;;;INF;docente;true;;;false;18\n"
+        ."D11;badjob@example.test;A;B;;;INF;altro;true;;;false;18\n"
+        ."D9;duplicate@example.test;A;B;;;INF;docente;true;;;false;18\n");
+
+    Livewire::actingAs($admin)->test('pages::imports.index')
+        ->call('selectType', 'teachers')
+        ->set('file', $file)
+        ->call('checkFile')
+        ->assertSee('1 validi')
+        ->assertSee('11 con errori')
+        ->call('import')
+        ->assertSee('1 inseriti')
+        ->assertSee('11 scartati');
+
+    $this->assertDatabaseHas('teacher_profiles', ['id' => $teacher->id, 'user_id' => $teacher->user_id, 'internal_id' => 'D1']);
+    $this->assertDatabaseMissing('teacher_profiles', ['user_id' => $other->id]);
+    $this->assertDatabaseMissing('teacher_profiles', ['user_id' => $student->user_id]);
+    $this->assertDatabaseMissing('users', ['email' => 'bad@example.test']);
+    $this->assertDatabaseHas('users', ['email' => 'good@example.test']);
+});
+
+it('links a teacher profile without an internal id by its user email', function () {
+    $admin = importAdmin();
+    $department = Department::factory()->create(['internal_id' => 'INF']);
+    $user = User::factory()->create(['email' => 'teacher@example.test']);
+    $teacher = TeacherProfile::factory()->create(['user_id' => $user->id, 'internal_id' => null, 'department_id' => $department->id]);
+    $file = importCsv("ID_docente;Email;COGNOME;NOME;CF;Data_nascita;ID_dipartimento;Ruolo;Indeterminato;id_classe_coord;id_resp_dip;no_prima ora;ore_servizio\n"
+        ."D1;teacher@example.test;Rossi;Anna;;;INF;docente;false;;;true;18\n");
+
+    Livewire::actingAs($admin)->test('pages::imports.index')
+        ->call('selectType', 'teachers')
+        ->set('file', $file)
+        ->call('checkFile')
+        ->assertSee('1 validi')
+        ->call('import')
+        ->assertSee('1 aggiornati');
+
+    $this->assertDatabaseHas('teacher_profiles', ['id' => $teacher->id, 'user_id' => $user->id, 'internal_id' => 'D1', 'contract' => 'determinato']);
+    expect($user->fresh()->hasRole('teacher'))->toBeTrue();
+});
+
+it('rechecks teacher account conflicts before importing', function () {
+    $admin = importAdmin();
+    Department::factory()->create(['internal_id' => 'INF']);
+    $teacher = TeacherProfile::factory()->create(['internal_id' => 'D1']);
+    $file = importCsv("ID_docente;Email;COGNOME;NOME;CF;Data_nascita;ID_dipartimento;Ruolo;Indeterminato;id_classe_coord;id_resp_dip;no_prima ora;ore_servizio\n"
+        ."D1;new@example.test;Rossi;Anna;;;INF;docente;true;;;;\n");
+    $component = Livewire::actingAs($admin)->test('pages::imports.index')
+        ->call('selectType', 'teachers')
+        ->set('file', $file)
+        ->call('checkFile')
+        ->assertSee('1 validi');
+
+    $other = User::factory()->create(['email' => 'new@example.test']);
+    $component->call('import')->assertSee('Nessun record importato')->assertSee('1 scartati');
+
+    $this->assertDatabaseHas('teacher_profiles', ['id' => $teacher->id, 'user_id' => $teacher->user_id]);
+    $this->assertDatabaseMissing('teacher_profiles', ['user_id' => $other->id]);
+});
+
+it('rechecks teacher department references before importing', function () {
+    $admin = importAdmin();
+    $department = Department::factory()->create(['internal_id' => 'INF']);
+    $file = importCsv("ID_docente;Email;COGNOME;NOME;CF;Data_nascita;ID_dipartimento;Ruolo;Indeterminato;id_classe_coord;id_resp_dip;no_prima ora;ore_servizio\n"
+        ."D1;teacher@example.test;Rossi;Anna;;;INF;docente;true;;;;\n");
+    $component = Livewire::actingAs($admin)->test('pages::imports.index')
+        ->call('selectType', 'teachers')
+        ->set('file', $file)
+        ->call('checkFile')
+        ->assertSee('1 validi');
+
+    $department->delete();
+    $component->call('import')->assertSee('Nessun record importato')->assertSee('1 scartati');
+
+    $this->assertDatabaseMissing('users', ['email' => 'teacher@example.test']);
+    $this->assertDatabaseMissing('teacher_profiles', ['internal_id' => 'D1']);
+});
+
+it('imports departments without changing existing coordinators', function () {
     $admin = importAdmin();
     $department = Department::factory()->create(['internal_id' => 'Dip9']);
     $existing = TeacherProfile::factory()->create(['responsible_department_id' => $department->id]);
-    $incoming = TeacherProfile::factory()->create(['internal_id' => 'D091']);
 
     Livewire::actingAs($admin)->test('pages::imports.index')
         ->call('selectType', 'departments')
-        ->set('file', importCsv("ID_dipartimento;Descrizione;id_doc_coord\nDip9;SCIENZE;D091\n"))
+        ->assertSee('id_dipartimento;descrizione')
+        ->set('file', importCsv("ID_dipartimento;Descrizione\nDip9;SCIENZE\nDip2;LINGUE\nDip3;\n"))
         ->call('checkFile')
-        ->assertSee('già un’altra assegnazione')
+        ->assertSee('2 validi')
+        ->assertSee('Record 4')
         ->call('import')
+        ->assertSee('1 inseriti')
+        ->assertSee('1 aggiornati')
         ->assertSee('1 scartati');
 
     $this->assertDatabaseHas('teacher_profiles', ['id' => $existing->id, 'responsible_department_id' => $department->id]);
-    $this->assertDatabaseHas('teacher_profiles', ['id' => $incoming->id, 'responsible_department_id' => null]);
-    $this->assertDatabaseHas('departments', ['id' => $department->id, 'description' => $department->description]);
+    $this->assertDatabaseHas('departments', ['id' => $department->id, 'description' => 'SCIENZE']);
+    $this->assertDatabaseHas('departments', ['internal_id' => 'Dip2', 'description' => 'LINGUE']);
+    $this->assertDatabaseMissing('departments', ['internal_id' => 'Dip3']);
+});
+
+it('imports department coordinators by replacing, transferring and clearing assignments', function () {
+    $admin = importAdmin();
+    $target = Department::factory()->create(['internal_id' => 'A']);
+    $source = Department::factory()->create(['internal_id' => 'B']);
+    $toClear = Department::factory()->create(['internal_id' => 'C']);
+    $untouched = Department::factory()->create(['internal_id' => 'D']);
+    $previous = TeacherProfile::factory()->count(2)->create(['responsible_department_id' => $target->id]);
+    $transferred = TeacherProfile::factory()->create(['internal_id' => 'D1', 'responsible_department_id' => $source->id]);
+    $cleared = TeacherProfile::factory()->create(['responsible_department_id' => $toClear->id]);
+    $other = TeacherProfile::factory()->create(['responsible_department_id' => $untouched->id]);
+
+    $component = Livewire::actingAs($admin)->test('pages::imports.index')
+        ->assertSeeInOrder(['Docenti', 'Coordinatori di dipartimento', 'Alunni'])
+        ->call('selectType', 'department-coordinators')
+        ->assertSee('id_dipartimento;id_doc_coord')
+        ->set('file', importCsv("ID_dipartimento;id_doc_coord\nA;D1\nC;\n"))
+        ->call('checkFile')
+        ->assertSee('2 validi');
+
+    $this->assertDatabaseHas('teacher_profiles', ['id' => $transferred->id, 'responsible_department_id' => $source->id]);
+    $component->call('import')->assertSee('2 aggiornati')->assertSee('0 scartati');
+
+    $this->assertDatabaseHas('teacher_profiles', ['id' => $transferred->id, 'responsible_department_id' => $target->id]);
+    foreach ($previous as $teacher) {
+        $this->assertDatabaseHas('teacher_profiles', ['id' => $teacher->id, 'responsible_department_id' => null]);
+    }
+    $this->assertDatabaseHas('teacher_profiles', ['id' => $cleared->id, 'responsible_department_id' => null]);
+    $this->assertDatabaseHas('teacher_profiles', ['id' => $other->id, 'responsible_department_id' => $untouched->id]);
+});
+
+it('rejects unknown and duplicate department coordinator codes without changing invalid rows', function () {
+    $admin = importAdmin();
+    $target = Department::factory()->create(['internal_id' => 'A']);
+    $other = Department::factory()->create(['internal_id' => 'B']);
+    Department::factory()->create(['internal_id' => 'C']);
+    $teacher = TeacherProfile::factory()->create(['internal_id' => 'D1']);
+    $preserved = TeacherProfile::factory()->create(['internal_id' => 'D2', 'responsible_department_id' => $other->id]);
+
+    Livewire::actingAs($admin)->test('pages::imports.index')
+        ->call('selectType', 'department-coordinators')
+        ->set('file', importCsv("ID_dipartimento;id_doc_coord\nA;D1\nMISSING;D1\nB;MISSING\nC;D1\nA;D2\n;D2\n"))
+        ->call('checkFile')
+        ->assertSee('1 validi')
+        ->assertSee('5 con errori')
+        ->call('import')
+        ->assertSee('1 aggiornati')
+        ->assertSee('5 scartati');
+
+    $this->assertDatabaseHas('teacher_profiles', ['id' => $teacher->id, 'responsible_department_id' => $target->id]);
+    $this->assertDatabaseHas('teacher_profiles', ['id' => $preserved->id, 'responsible_department_id' => $other->id]);
+});
+
+it('rechecks department coordinator references when confirming an import', function () {
+    $admin = importAdmin();
+    $target = Department::factory()->create(['internal_id' => 'A']);
+    $deletedDepartment = Department::factory()->create(['internal_id' => 'B']);
+    $existing = TeacherProfile::factory()->create(['responsible_department_id' => $target->id]);
+    $deletedTeacher = TeacherProfile::factory()->create(['internal_id' => 'D1']);
+    TeacherProfile::factory()->create(['internal_id' => 'D2']);
+
+    $component = Livewire::actingAs($admin)->test('pages::imports.index')
+        ->call('selectType', 'department-coordinators')
+        ->set('file', importCsv("ID_dipartimento;id_doc_coord\nA;D1\nB;D2\n"))
+        ->call('checkFile')
+        ->assertSee('2 validi');
+
+    $deletedTeacher->delete();
+    $deletedDepartment->delete();
+    $component->call('import')->assertSee('Nessun record importato')->assertSee('2 scartati');
+
+    $this->assertDatabaseHas('teacher_profiles', ['id' => $existing->id, 'responsible_department_id' => $target->id]);
+});
+
+it('can exchange coordinators between departments in one import', function () {
+    $admin = importAdmin();
+    $first = Department::factory()->create(['internal_id' => 'A']);
+    $second = Department::factory()->create(['internal_id' => 'B']);
+    $firstTeacher = TeacherProfile::factory()->create(['internal_id' => 'D1', 'responsible_department_id' => $first->id]);
+    $secondTeacher = TeacherProfile::factory()->create(['internal_id' => 'D2', 'responsible_department_id' => $second->id]);
+
+    Livewire::actingAs($admin)->test('pages::imports.index')
+        ->call('selectType', 'department-coordinators')
+        ->set('file', importCsv("ID_dipartimento;id_doc_coord\nA;D2\nB;D1\n"))
+        ->call('checkFile')
+        ->assertSee('2 validi')
+        ->call('import')
+        ->assertSee('2 aggiornati');
+
+    $this->assertDatabaseHas('teacher_profiles', ['id' => $firstTeacher->id, 'responsible_department_id' => $second->id]);
+    $this->assertDatabaseHas('teacher_profiles', ['id' => $secondTeacher->id, 'responsible_department_id' => $first->id]);
+});
+
+it('keeps the selected coordinator when reimporting an existing assignment', function () {
+    $admin = importAdmin();
+    $department = Department::factory()->create(['internal_id' => 'A']);
+    $selected = TeacherProfile::factory()->create(['internal_id' => 'D1', 'responsible_department_id' => $department->id]);
+    $other = TeacherProfile::factory()->create(['responsible_department_id' => $department->id]);
+
+    Livewire::actingAs($admin)->test('pages::imports.index')
+        ->call('selectType', 'department-coordinators')
+        ->set('file', importCsv("ID_dipartimento;id_doc_coord\nA;D1\n"))
+        ->call('checkFile')
+        ->call('import')
+        ->assertSee('1 aggiornati');
+
+    $this->assertDatabaseHas('teacher_profiles', ['id' => $selected->id, 'responsible_department_id' => $department->id]);
+    $this->assertDatabaseHas('teacher_profiles', ['id' => $other->id, 'responsible_department_id' => null]);
+});
+
+it('does not expose table purging for department coordinator imports', function () {
+    $admin = importAdmin();
+    $department = Department::factory()->create(['internal_id' => 'A']);
+    TeacherProfile::factory()->count(2)->create(['responsible_department_id' => $department->id]);
+
+    Livewire::actingAs($admin)->test('pages::imports.index')
+        ->assertSee('1 dipartimento con coordinatore')
+        ->assertDontSeeHtml('wire:click="confirmEmpty(\'department-coordinators\')"')
+        ->call('confirmEmpty', 'department-coordinators')
+        ->assertNotFound();
+
+    $this->assertDatabaseHas('departments', ['internal_id' => 'A']);
 });
 
 it('imports one thousand valid records', function () {

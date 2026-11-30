@@ -9,15 +9,17 @@ enum ClassroomFloor: string
     case SECONDO = 'secondo';
     case TERZO = 'terzo';
     case SEMINTERRATO = 'seminterrato';
+    case OFFICINA = 'officina';
 
     public function label(): string
     {
-        return match($this) {
+        return match ($this) {
             self::TERRA => 'Piano Terra',
             self::PRIMO => 'Primo Piano',
             self::SECONDO => 'Secondo Piano',
             self::TERZO => 'Terzo Piano',
             self::SEMINTERRATO => 'Seminterrato',
+            self::OFFICINA => 'Officina',
         };
     }
 

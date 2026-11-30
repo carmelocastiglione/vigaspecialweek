@@ -1,7 +1,9 @@
 <?php
 
 use App\Models\SchoolClass;
+use App\Models\TeacherProfile;
 use App\Enums\Track;
+use Illuminate\Support\Facades\DB;
 use Livewire\Attributes\Title;
 use Livewire\Component;
 use Illuminate\Validation\Rule;
@@ -14,6 +16,7 @@ new class extends Component
     public int $year = 1;
     public string $section = '';
     public ?string $track = '';
+    public ?string $coordinatorId = null;
 
     protected function rules(): array
     {
@@ -23,6 +26,7 @@ new class extends Component
             'year' => ['required', 'integer', 'min:1', 'max:5', Rule::unique('school_classes')->where('year', $this->year)->where('section', $this->section)],
             'section' => ['required', 'string', 'max:2'],
             'track' => ['nullable', 'string', 'in:' . Track::values()],
+            'coordinatorId' => ['nullable', 'integer', 'exists:teacher_profiles,id'],
         ];
     }
 
@@ -32,15 +36,25 @@ new class extends Component
         
         $validated = $this->validate();
 
-        $data = [
-            'description' => $validated['description'],
-            'internal_id' => filled($validated['internal_id']) ? $validated['internal_id'] : null,
-            'year' => $validated['year'],
-            'section' => $validated['section'],
-            'track' => filled($validated['track']) ? $validated['track'] : null,
-        ];
+        DB::transaction(function () use ($validated): void {
+            $coordinator = filled($validated['coordinatorId'])
+                ? TeacherProfile::whereKey($validated['coordinatorId'])->lockForUpdate()->firstOrFail()
+                : null;
 
-        $schoolClass = SchoolClass::create($data);
+            if ($coordinator?->coordinatorClass) {
+                $this->authorize('update', $coordinator->coordinatorClass);
+            }
+
+            $schoolClass = SchoolClass::create([
+                'description' => $validated['description'],
+                'internal_id' => filled($validated['internal_id']) ? $validated['internal_id'] : null,
+                'year' => $validated['year'],
+                'section' => $validated['section'],
+                'track' => filled($validated['track']) ? $validated['track'] : null,
+            ]);
+
+            $coordinator?->update(['coordinator_class_id' => $schoolClass->id]);
+        });
 
         session()->flash('status', 'Classe creata con successo!');
         $this->redirect(route('school-classes.index'));
@@ -50,6 +64,18 @@ new class extends Component
     {
         return [
             'year.unique' => 'Questa combinazione di anno e sezione esiste già.',
+            'coordinatorId.integer' => 'Seleziona un docente valido.',
+            'coordinatorId.exists' => 'Il docente selezionato non esiste.',
+        ];
+    }
+
+    public function with(): array
+    {
+        $this->authorize('create', SchoolClass::class);
+
+        return [
+            'teachers' => TeacherProfile::with(['user', 'coordinatorClass'])->get()
+                ->sortBy(fn (TeacherProfile $teacher) => mb_strtolower($teacher->user->surname.' '.$teacher->user->name)),
         ];
     }
 };
@@ -122,6 +148,24 @@ new class extends Component
                     @endforeach
                 </flux:select>
                 <flux:error name="track" />
+            </flux:field>
+
+            <flux:field>
+                <flux:label>Coordinatore</flux:label>
+                <flux:select wire:model="coordinatorId">
+                    <option value="">Nessuno</option>
+                    @foreach ($teachers as $teacher)
+                        <option value="{{ $teacher->id }}" wire:key="coordinator-{{ $teacher->id }}">
+                            {{ $teacher->user->name }} {{ $teacher->user->surname }}@if ($teacher->coordinatorClass) (coordina {{ $teacher->coordinatorClass->description }})@endif
+                        </option>
+                    @endforeach
+                </flux:select>
+                <flux:error name="coordinatorId" />
+                @if ($teachers->isEmpty())
+                    <p class="text-sm text-gray-600 mt-2">Nessun docente disponibile.</p>
+                @else
+                    <p class="text-sm text-gray-600 mt-2">Se il docente coordina un'altra classe, verrà trasferito a questa classe.</p>
+                @endif
             </flux:field>
 
             <!-- Pulsanti -->

@@ -1,6 +1,8 @@
 <?php
 
 use App\Models\Department;
+use App\Models\TeacherProfile;
+use Illuminate\Support\Facades\DB;
 use Livewire\Attributes\Title;
 use Livewire\Component;
 
@@ -9,12 +11,14 @@ new class extends Component
     #[Title('Crea Nuovo Dipartimento')]
     public string $description = '';
     public ?string $internal_id = '';
+    public ?string $responsibleId = null;
 
     protected function rules(): array
     {
         return [
             'description' => ['required', 'string', 'max:255'],
             'internal_id' => ['nullable', 'string', 'max:10', 'unique:departments,internal_id'],
+            'responsibleId' => ['nullable', 'integer', 'exists:teacher_profiles,id'],
         ];
     }
 
@@ -24,15 +28,43 @@ new class extends Component
         
         $validated = $this->validate();
 
-        $data = [
-            'description' => $validated['description'],
-            'internal_id' => filled($validated['internal_id']) ? $validated['internal_id'] : null,
-        ];
+        DB::transaction(function () use ($validated): void {
+            $responsible = filled($validated['responsibleId'])
+                ? TeacherProfile::whereKey($validated['responsibleId'])->lockForUpdate()->firstOrFail()
+                : null;
 
-        $department = Department::create($data);
+            if ($responsible?->responsibleDepartment) {
+                $this->authorize('update', $responsible->responsibleDepartment);
+            }
+
+            $department = Department::create([
+                'description' => $validated['description'],
+                'internal_id' => filled($validated['internal_id']) ? $validated['internal_id'] : null,
+            ]);
+
+            $responsible?->update(['responsible_department_id' => $department->id]);
+        });
 
         session()->flash('status', 'Dipartimento creato con successo!');
         $this->redirect(route('departments.index'));
+    }
+
+    protected function messages(): array
+    {
+        return [
+            'responsibleId.integer' => 'Seleziona un docente valido.',
+            'responsibleId.exists' => 'Il docente selezionato non esiste.',
+        ];
+    }
+
+    public function with(): array
+    {
+        $this->authorize('create', Department::class);
+
+        return [
+            'teachers' => TeacherProfile::with(['user', 'responsibleDepartment'])->get()
+                ->sortBy(fn (TeacherProfile $teacher) => mb_strtolower($teacher->user->surname.' '.$teacher->user->name)),
+        ];
     }
 };
 
@@ -69,6 +101,8 @@ new class extends Component
                 />
                 <flux:error name="internal_id" />
             </flux:field>
+
+            @include('pages.departments.responsible-field', ['currentDepartment' => null, 'initialResponsibleId' => null])
 
             <!-- Pulsanti -->
             <div class="flex gap-3 justify-end pt-4 border-t">
