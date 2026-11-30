@@ -107,6 +107,14 @@ Per il deployment di produzione:
 npm run build
 ```
 
+### Dashboard e scadenze
+
+La dashboard mostra informazioni diverse per amministratori, docenti e studenti.
+Gli amministratori possono aggiungere, modificare o eliminare le scadenze da
+**Impostazioni → Generali**. Le date sono visibili a tutti gli utenti e sono
+solo informative: non abilitano né bloccano automaticamente le funzionalità.
+Le scadenze inizialmente non sono precompilate.
+
 ## 🧪 Test
 
 ### Eseguire Tutti i Test

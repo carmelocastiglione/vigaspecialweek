@@ -1,6 +1,14 @@
 <?php
 
+use App\Models\Activity;
+use App\Models\Deadline;
+use App\Models\SchoolClass;
+use App\Models\StudentProfile;
+use App\Models\Subject;
+use App\Models\TeacherProfile;
 use App\Models\User;
+use Database\Seeders\RoleAndPermissionSeeder;
+use Spatie\Permission\Models\Role;
 
 test('guests are redirected to the login page', function () {
     $response = $this->get(route('dashboard'));
@@ -13,4 +21,148 @@ test('authenticated users can visit the dashboard', function () {
 
     $response = $this->get(route('dashboard'));
     $response->assertOk();
+});
+
+it('shows upcoming deadlines in order and includes today but not past dates', function () {
+    $this->travelTo(now()->setDate(2026, 11, 19)->setTime(12, 0));
+    Deadline::factory()->create(['title' => 'Evento passato', 'date' => '2026-11-18']);
+    Deadline::factory()->create(['title' => 'Prossimo evento', 'date' => '2026-11-21']);
+    Deadline::factory()->create(['title' => 'Evento di oggi', 'date' => '2026-11-19']);
+
+    $this->actingAs(User::factory()->create())->get(route('dashboard'))
+        ->assertSeeInOrder(['Evento di oggi', 'Oggi', 'Prossimo evento', 'Tra 2 giorni'])
+        ->assertDontSee('Evento passato');
+});
+
+it('shows administrators meaningful completeness and interest metrics', function () {
+    $this->seed(RoleAndPermissionSeeder::class);
+    $admin = User::factory()->create();
+    $admin->assignRole('admin');
+    $teacher = TeacherProfile::factory()->create();
+    $teacher->user->assignRole('teacher');
+    $teacherWithoutProfile = User::factory()->create();
+    $teacherWithoutProfile->assignRole('teacher');
+    $student = StudentProfile::factory()->create();
+    $student->user->assignRole('student');
+    $schoolClass = SchoolClass::factory()->create();
+    $subject = Subject::factory()->create();
+    $teacher->teachingAssignments()->create(['school_class_id' => $schoolClass->id, 'subject_id' => $subject->id]);
+    $popular = Activity::factory()->create(['title' => 'Attività apprezzata']);
+    $popular->likedByUsers()->attach($student->user);
+    Activity::factory()->create(['title' => 'Attività senza like']);
+
+    $this->actingAs($admin)->get(route('dashboard'))
+        ->assertSee('Dati da completare')
+        ->assertSee('Interesse per le attività')
+        ->assertSee('Attività apprezzata')
+        ->assertViewHas('teachersWithoutProfiles', 1)
+        ->assertViewHas('teachersWithoutAssignments', 1)
+        ->assertViewHas('classesWithoutStudents', 1)
+        ->assertViewHas('activitiesWithoutLikes', 1)
+        ->assertViewHas('likesCount', 1)
+        ->assertViewHas('topActivities', fn ($activities) => $activities->count() === 1 && $activities->first()->id === $popular->id);
+});
+
+it('does not expose assignment indicators to an admin without assignment access', function () {
+    $this->seed(RoleAndPermissionSeeder::class);
+    $admin = User::factory()->create();
+    $admin->assignRole('admin');
+    Role::findByName('admin')->revokePermissionTo('assignments.view');
+
+    $this->actingAs($admin)->get(route('dashboard'))
+        ->assertDontSee('Docenti senza assegnazioni')
+        ->assertViewHas('teachersWithoutAssignments', null);
+});
+
+it('compares likes from the last seven calendar days with the previous seven', function () {
+    $this->travelTo(now()->setDate(2026, 11, 19)->setTime(12, 0));
+    $this->seed(RoleAndPermissionSeeder::class);
+    $admin = User::factory()->create();
+    $admin->assignRole('admin');
+    $activity = Activity::factory()->create();
+    foreach (['2026-11-19 10:00:00', '2026-11-13 00:00:00', '2026-11-12 23:59:59', '2026-11-05 23:59:59'] as $date) {
+        $activity->likedByUsers()->attach(User::factory()->create(), ['created_at' => $date, 'updated_at' => $date]);
+    }
+
+    $this->actingAs($admin)->get(route('dashboard'))
+        ->assertViewHas('likesCount', 4)
+        ->assertViewHas('likesLastSevenDays', 2)
+        ->assertViewHas('likesPreviousSevenDays', 1);
+});
+
+it('shows teachers only their own assignments, recommendations and activity likes', function () {
+    $this->seed(RoleAndPermissionSeeder::class);
+    $teacher = TeacherProfile::factory()->create();
+    $teacher->user->assignRole('teacher');
+    $other = TeacherProfile::factory()->create();
+    $schoolClass = SchoolClass::factory()->create(['description' => 'Classe personale']);
+    $otherClass = SchoolClass::factory()->create(['description' => 'Classe altrui']);
+    $subject = Subject::factory()->create();
+    $assignment = $teacher->teachingAssignments()->create(['school_class_id' => $schoolClass->id, 'subject_id' => $subject->id]);
+    $other->teachingAssignments()->create(['school_class_id' => $otherClass->id, 'subject_id' => $subject->id]);
+    $student = StudentProfile::factory()->create(['school_class_id' => $schoolClass->id]);
+    $assignment->recommendedStudents()->attach($student);
+    $activity = Activity::factory()->create(['title' => 'Proposta personale', 'user_id' => $teacher->user_id]);
+    $activity->likedByUsers()->attach($student->user);
+    Activity::factory()->create(['title' => 'Proposta altrui', 'user_id' => $other->user_id]);
+
+    $this->actingAs($teacher->user)->get(route('dashboard'))
+        ->assertSee('Classe personale')
+        ->assertSee('1 segnalazioni')
+        ->assertSee('Proposta personale')
+        ->assertSee('1 like')
+        ->assertDontSee('Classe altrui')
+        ->assertDontSee('Proposta altrui')
+        ->assertDontSee('Dati da completare');
+});
+
+it('shows students only their own favorite activities', function () {
+    $this->seed(RoleAndPermissionSeeder::class);
+    $student = User::factory()->create();
+    $student->assignRole('student');
+    $other = User::factory()->create();
+    $favorite = Activity::factory()->create(['title' => 'Preferita personale']);
+    $otherFavorite = Activity::factory()->create(['title' => 'Preferita altrui']);
+    $student->likedActivities()->attach($favorite);
+    $other->likedActivities()->attach($otherFavorite);
+
+    $this->actingAs($student)->get(route('dashboard'))
+        ->assertSee('Preferita personale')
+        ->assertSee('1 attività con il tuo like')
+        ->assertDontSee('Preferita altrui')
+        ->assertDontSee('Dati da completare');
+});
+
+it('limits the favorite preview while retaining the total', function () {
+    $this->seed(RoleAndPermissionSeeder::class);
+    $student = User::factory()->create();
+    $student->assignRole('student');
+    foreach (range(1, 6) as $number) {
+        $student->likedActivities()->attach(Activity::factory()->create(['title' => 'Attività '.$number]));
+    }
+
+    $this->actingAs($student)->get(route('dashboard'))
+        ->assertSee('6 attività con il tuo like')
+        ->assertSee('Prime 5 in ordine alfabetico')
+        ->assertSee('Attività 5')
+        ->assertDontSee('Attività 6');
+});
+
+it('escapes deadline titles in the dashboard', function () {
+    $this->travelTo(now()->setDate(2026, 11, 19)->setTime(12, 0));
+    Deadline::factory()->create(['title' => '<script>alert(1)</script>', 'date' => '2026-11-20']);
+
+    $this->actingAs(User::factory()->create())->get(route('dashboard'))
+        ->assertSee('<script>alert(1)</script>')
+        ->assertDontSee('<script>alert(1)</script>', false);
+});
+
+it('supports a user with both teacher and student roles', function () {
+    $this->seed(RoleAndPermissionSeeder::class);
+    $user = User::factory()->create();
+    $user->assignRole('teacher', 'student');
+
+    $this->actingAs($user)->get(route('dashboard'))
+        ->assertSee('Nessuna classe assegnata')
+        ->assertSee('Non hai ancora messo like a nessuna attività');
 });

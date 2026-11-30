@@ -2,6 +2,7 @@
 
 2026-11-19:
 - Fix eliminazione dipartimento quando vi sono docenti assegnati
+- Rivista la dashboard
 
 2026-11-18:
 - Aggiunta pagina importazione CSV
