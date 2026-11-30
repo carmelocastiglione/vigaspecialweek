@@ -1,0 +1,363 @@
+// Schema del database PostgreSQL configurato per l'applicazione.
+
+Table activities {
+  id bigint [pk, increment]
+  title varchar(255) [not null]
+  description text
+  internal_id varchar(255) [unique]
+  user_id bigint
+  secondary_user_id bigint
+  activity_type varchar(255) [not null, default: 'potenziamento']
+  classroom_type varchar(255) [not null, default: 'aula']
+  max_students integer [not null, default: 20]
+  duration smallint [not null, default: 2]
+  repetitions smallint
+  track varchar(255)
+  track_group varchar(255)
+  note text
+  created_at timestamp(0)
+  updated_at timestamp(0)
+}
+
+Table activity_likes {
+  id bigint [pk, increment]
+  activity_id bigint [not null]
+  user_id bigint [not null]
+  created_at timestamp(0)
+  updated_at timestamp(0)
+
+  indexes {
+    (activity_id, user_id) [unique]
+    user_id
+  }
+}
+
+Table cache {
+  "key" varchar(255) [pk]
+  value text [not null]
+  expiration bigint [not null]
+
+  indexes {
+    expiration
+  }
+}
+
+Table cache_locks {
+  "key" varchar(255) [pk]
+  owner varchar(255) [not null]
+  expiration bigint [not null]
+
+  indexes {
+    expiration
+  }
+}
+
+Table categories {
+  id bigint [pk, increment]
+  description varchar(255) [not null]
+  internal_id varchar(10) [unique]
+  created_at timestamp(0)
+  updated_at timestamp(0)
+}
+
+Table classrooms {
+  id bigint [pk, increment]
+  internal_id varchar(10) [unique]
+  description varchar(255) [not null]
+  capacity integer [not null, default: 20]
+  floor varchar(255) [not null, default: 'terra']
+  building varchar(255) [not null, default: 'sede centrale']
+  type varchar(255) [not null, default: 'aula']
+  created_at timestamp(0)
+  updated_at timestamp(0)
+}
+
+Table deadlines {
+  id bigint [pk, increment]
+  title varchar(255) [not null]
+  date date [not null]
+  created_at timestamp(0)
+  updated_at timestamp(0)
+
+  indexes {
+    date
+  }
+}
+
+Table departments {
+  id bigint [pk, increment]
+  description varchar(255) [not null]
+  internal_id varchar(10) [unique]
+  created_at timestamp(0)
+  updated_at timestamp(0)
+}
+
+Table enrichment_activities {
+  id bigint [pk, increment]
+  activity_id bigint [not null, unique]
+  category_id bigint
+  external boolean [default: false]
+  created_at timestamp(0)
+  updated_at timestamp(0)
+}
+
+Table failed_jobs {
+  id bigint [pk, increment]
+  uuid varchar(255) [not null, unique]
+  connection varchar(255) [not null]
+  queue varchar(255) [not null]
+  payload text [not null]
+  exception text [not null]
+  failed_at timestamp(0) [not null, default: `CURRENT_TIMESTAMP`]
+
+  indexes {
+    (connection, queue, failed_at)
+  }
+}
+
+Table job_batches {
+  id varchar(255) [pk]
+  name varchar(255) [not null]
+  total_jobs integer [not null]
+  pending_jobs integer [not null]
+  failed_jobs integer [not null]
+  failed_job_ids text [not null]
+  options text
+  cancelled_at integer
+  created_at integer [not null]
+  finished_at integer
+}
+
+Table jobs {
+  id bigint [pk, increment]
+  queue varchar(255) [not null]
+  payload text [not null]
+  attempts smallint [not null]
+  reserved_at integer
+  available_at integer [not null]
+  created_at integer [not null]
+
+  indexes {
+    queue
+  }
+}
+
+Table migrations {
+  id integer [pk, increment]
+  migration varchar(255) [not null]
+  batch integer [not null]
+}
+
+Table model_has_permissions {
+  permission_id bigint [not null]
+  model_type varchar(255) [not null]
+  model_id bigint [not null]
+
+  indexes {
+    (permission_id, model_id, model_type) [pk]
+    (model_id, model_type)
+  }
+}
+
+Table model_has_roles {
+  role_id bigint [not null]
+  model_type varchar(255) [not null]
+  model_id bigint [not null]
+
+  indexes {
+    (role_id, model_id, model_type) [pk]
+    (model_id, model_type)
+  }
+}
+
+Table passkeys {
+  id bigint [pk, increment]
+  user_id bigint [not null]
+  name varchar(255) [not null]
+  credential_id varchar(255) [not null, unique]
+  credential json [not null]
+  last_used_at timestamp(0)
+  created_at timestamp(0)
+  updated_at timestamp(0)
+
+  indexes {
+    user_id
+  }
+}
+
+Table password_reset_tokens {
+  email varchar(255) [pk]
+  token varchar(255) [not null]
+  created_at timestamp(0)
+}
+
+Table permissions {
+  id bigint [pk, increment]
+  name varchar(255) [not null]
+  guard_name varchar(255) [not null]
+  created_at timestamp(0)
+  updated_at timestamp(0)
+
+  indexes {
+    (name, guard_name) [unique]
+  }
+}
+
+Table recovery_recommendations {
+  id bigint [pk, increment]
+  teaching_assignment_id bigint [not null]
+  student_profile_id bigint [not null]
+  created_at timestamp(0)
+  updated_at timestamp(0)
+
+  indexes {
+    (teaching_assignment_id, student_profile_id) [unique]
+    student_profile_id
+  }
+}
+
+Table remedial_activities {
+  id bigint [pk, increment]
+  activity_id bigint [not null, unique]
+  subject_id bigint
+  year smallint
+  created_at timestamp(0)
+  updated_at timestamp(0)
+}
+
+Table role_has_permissions {
+  permission_id bigint [not null]
+  role_id bigint [not null]
+
+  indexes {
+    (permission_id, role_id) [pk]
+  }
+}
+
+Table roles {
+  id bigint [pk, increment]
+  name varchar(255) [not null]
+  guard_name varchar(255) [not null]
+  created_at timestamp(0)
+  updated_at timestamp(0)
+
+  indexes {
+    (name, guard_name) [unique]
+  }
+}
+
+Table school_classes {
+  id bigint [pk, increment]
+  description varchar(255) [not null, unique]
+  internal_id varchar(255) [unique]
+  year smallint [not null]
+  section varchar(2) [not null]
+  track varchar(255)
+  created_at timestamp(0)
+  updated_at timestamp(0)
+
+  indexes {
+    (year, section) [unique]
+  }
+}
+
+Table sessions {
+  id varchar(255) [pk]
+  user_id bigint
+  ip_address varchar(45)
+  user_agent text
+  payload text [not null]
+  last_activity integer [not null]
+
+  indexes {
+    user_id
+    last_activity
+  }
+}
+
+Table student_profiles {
+  id bigint [pk, increment]
+  user_id bigint [not null, unique]
+  school_class_id bigint [not null]
+  created_at timestamp(0)
+  updated_at timestamp(0)
+}
+
+Table subjects {
+  id bigint [pk, increment]
+  description varchar(255) [not null]
+  internal_id varchar(10) [unique]
+  department_id bigint
+  created_at timestamp(0)
+  updated_at timestamp(0)
+}
+
+Table teacher_profiles {
+  id bigint [pk, increment]
+  user_id bigint [not null, unique]
+  department_id bigint [not null]
+  coordinator_class_id bigint
+  responsible_department_id bigint
+  internal_id varchar(255) [unique]
+  job varchar(255)
+  contract varchar(255)
+  no_first_hour boolean [not null, default: false]
+  hours integer
+  created_at timestamp(0)
+  updated_at timestamp(0)
+}
+
+Table teaching_assignments {
+  id bigint [pk, increment]
+  teacher_profile_id bigint [not null]
+  school_class_id bigint [not null]
+  subject_id bigint [not null]
+  created_at timestamp(0)
+  updated_at timestamp(0)
+
+  indexes {
+    (teacher_profile_id, school_class_id, subject_id) [unique]
+  }
+}
+
+Table users {
+  id bigint [pk, increment]
+  google_id varchar(255) [unique]
+  name varchar(255) [not null]
+  surname varchar(255) [not null]
+  email varchar(255) [not null, unique]
+  email_verified_at timestamp(0)
+  password varchar(255)
+  remember_token varchar(100)
+  created_at timestamp(0)
+  updated_at timestamp(0)
+  two_factor_secret text
+  two_factor_recovery_codes text
+  two_factor_confirmed_at timestamp(0)
+}
+
+Ref: activities.user_id > users.id [delete: set null]
+Ref: activities.secondary_user_id > users.id [delete: set null]
+Ref: activity_likes.activity_id > activities.id [delete: cascade]
+Ref: activity_likes.user_id > users.id [delete: cascade]
+Ref: enrichment_activities.activity_id - activities.id [delete: cascade]
+Ref: enrichment_activities.category_id > categories.id [delete: set null]
+Ref: model_has_permissions.permission_id > permissions.id [delete: cascade]
+Ref: model_has_roles.role_id > roles.id [delete: cascade]
+Ref: passkeys.user_id > users.id [delete: cascade]
+Ref: recovery_recommendations.teaching_assignment_id > teaching_assignments.id [delete: restrict]
+Ref: recovery_recommendations.student_profile_id > student_profiles.id [delete: restrict]
+Ref: remedial_activities.activity_id - activities.id [delete: cascade]
+Ref: remedial_activities.subject_id > subjects.id [delete: set null]
+Ref: role_has_permissions.permission_id > permissions.id [delete: cascade]
+Ref: role_has_permissions.role_id > roles.id [delete: cascade]
+Ref: student_profiles.user_id - users.id [delete: cascade]
+Ref: student_profiles.school_class_id > school_classes.id [delete: restrict]
+Ref: subjects.department_id > departments.id [delete: set null]
+Ref: teacher_profiles.user_id - users.id [delete: cascade]
+Ref: teacher_profiles.department_id > departments.id [delete: restrict]
+Ref: teacher_profiles.coordinator_class_id > school_classes.id [delete: set null]
+Ref: teacher_profiles.responsible_department_id > departments.id [delete: set null]
+Ref: teaching_assignments.teacher_profile_id > teacher_profiles.id [delete: cascade]
+Ref: teaching_assignments.school_class_id > school_classes.id [delete: restrict]
+Ref: teaching_assignments.subject_id > subjects.id [delete: restrict]
