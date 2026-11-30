@@ -1,5 +1,6 @@
 <?php
 
+use App\Enums\ActivityType;
 use App\Models\Activity;
 use App\Models\User;
 use Illuminate\Database\Eloquent\Builder;
@@ -43,6 +44,7 @@ new class extends Component
 
         return [
             'activities' => Activity::query()
+                ->where('activity_type', ActivityType::ENRICHMENT->value)
                 ->withExists([
                     'likedByUsers as liked_by_current_user' => fn (Builder $query) => $query->where('users.id', $user->id),
                 ])

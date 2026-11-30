@@ -1,5 +1,8 @@
 # Changelog
 
+2026-11-30:
+- Gli studenti vedono solamente le attività di potenziamento a cui mettere like.
+
 2026-11-19:
 - Fix eliminazione dipartimento quando vi sono docenti assegnati
 - Rivista la dashboard

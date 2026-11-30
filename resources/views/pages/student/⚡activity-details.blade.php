@@ -10,14 +10,14 @@ new class extends Component
 
     public function mount(Activity $activity): void
     {
-        Gate::authorize('browseStudentActivities', Activity::class);
+        Gate::authorize('viewStudentActivity', $activity);
 
         $this->activity = $activity;
     }
 
     public function with(): array
     {
-        Gate::authorize('browseStudentActivities', Activity::class);
+        Gate::authorize('viewStudentActivity', $this->activity);
 
         return [];
     }

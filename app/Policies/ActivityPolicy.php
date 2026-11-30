@@ -2,6 +2,7 @@
 
 namespace App\Policies;
 
+use App\Enums\ActivityType;
 use App\Models\Activity;
 use App\Models\User;
 
@@ -12,9 +13,15 @@ class ActivityPolicy
         return $user->hasRole('student');
     }
 
+    public function viewStudentActivity(User $user, Activity $activity): bool
+    {
+        return $user->hasRole('student')
+            && $activity->activity_type === ActivityType::ENRICHMENT;
+    }
+
     public function likeActivityAsStudent(User $user, Activity $activity): bool
     {
-        return $this->browseStudentActivities($user);
+        return $this->viewStudentActivity($user, $activity);
     }
 
     /**

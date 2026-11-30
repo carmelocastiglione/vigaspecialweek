@@ -40,7 +40,7 @@ class AppServiceProvider extends ServiceProvider
             $subject = $arguments[0] ?? null;
 
             if (($subject === Activity::class || $subject instanceof Activity)
-                && in_array($ability, ['browseStudentActivities', 'likeActivityAsStudent'], true)) {
+                && in_array($ability, ['browseStudentActivities', 'viewStudentActivity', 'likeActivityAsStudent'], true)) {
                 // Per queste azioni essere admin non basta: null lascia decidere ai controlli successivi e alla policy.
                 return null;
             }
