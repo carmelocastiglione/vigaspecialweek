@@ -7,6 +7,7 @@ use App\Models\SchoolClass;
 use App\Models\StudentProfile;
 use App\Models\Subject;
 use App\Models\TeacherProfile;
+use App\Models\TeachingAssignment;
 use App\Models\User;
 use Database\Seeders\RoleAndPermissionSeeder;
 use Spatie\Permission\Models\Role;
@@ -73,6 +74,30 @@ it('does not expose assignment indicators to an admin without assignment access'
     $this->actingAs($admin)->get(route('dashboard'))
         ->assertDontSee('Docenti senza assegnazioni')
         ->assertViewHas('teachersWithoutAssignments', null);
+});
+
+it('lists empty teaching assignments among empty archives', function () {
+    $this->seed(RoleAndPermissionSeeder::class);
+    $admin = User::factory()->create();
+    $admin->assignRole('admin');
+
+    $this->actingAs($admin)->get(route('dashboard'))
+        ->assertSee('Assegnazioni docente-classe-materia')
+        ->assertViewHas('missingTables', fn ($tables) => $tables->contains('Assegnazioni docente-classe-materia'));
+
+    TeacherProfile::factory()->create()->teachingAssignments()->create([
+        'school_class_id' => SchoolClass::factory()->create()->id,
+        'subject_id' => Subject::factory()->create()->id,
+    ]);
+
+    $this->actingAs($admin)->get(route('dashboard'))
+        ->assertViewHas('missingTables', fn ($tables) => ! $tables->contains('Assegnazioni docente-classe-materia'));
+
+    Role::findByName('admin')->revokePermissionTo('assignments.view');
+    TeachingAssignment::query()->delete();
+
+    $this->actingAs($admin->fresh())->get(route('dashboard'))
+        ->assertViewHas('missingTables', fn ($tables) => ! $tables->contains('Assegnazioni docente-classe-materia'));
 });
 
 it('counts student profiles without a class only for administrators', function () {

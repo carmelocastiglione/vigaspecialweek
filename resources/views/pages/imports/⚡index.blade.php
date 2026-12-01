@@ -54,7 +54,7 @@ new class extends Component
         'teachers' => ['label' => 'Docenti', 'model' => TeacherProfile::class, 'available' => true],
         'department-coordinators' => ['label' => 'Coordinatori di dipartimento', 'model' => Department::class, 'available' => true],
         'students' => ['label' => 'Alunni', 'model' => StudentProfile::class, 'available' => true],
-        'assignments' => ['label' => 'Assegnazioni docente-classe-materia', 'model' => TeachingAssignment::class, 'available' => false],
+        'assignments' => ['label' => 'Assegnazioni docente-classe-materia', 'model' => TeachingAssignment::class, 'available' => true],
     ];
 
     public function boot(): void
@@ -322,6 +322,8 @@ new class extends Component
                     <flux:text>Importa prima i dipartimenti e le classi di cui sono coordinatori i docenti. CF e data di nascita sono ignorati. I campi facoltativi vuoti cancellano i valori esistenti, tranne no_prima ora, che resta invariato; per i nuovi docenti il suo valore predefinito è false. I booleani accettano true, false, 1 e 0.</flux:text>
                 @elseif ($type === 'department-coordinators')
                     <flux:text>Importa prima i dipartimenti e i docenti. I codici devono corrispondere ai rispettivi ID interni. Il coordinatore sostituisce quelli esistenti e viene trasferito se già responsabile di un altro dipartimento. Un codice docente vuoto rimuove i coordinatori del dipartimento.</flux:text>
+                @elseif ($type === 'assignments')
+                    <flux:text>Importa prima docenti, classi e materie: i codici devono corrispondere ai rispettivi ID interni. Le assegnazioni già presenti restano invariate; quelle non incluse nel file non vengono rimosse.</flux:text>
                 @elseif ($type === 'classrooms')
                     <flux:text>Per gli edifici, base corrisponde a sede centrale; per il tipo di aula, N corrisponde ad aula. Gli altri valori devono corrispondere a quelli dell'applicazione.</flux:text>
                 @endif

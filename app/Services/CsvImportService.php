@@ -15,6 +15,7 @@ use App\Models\SchoolClass;
 use App\Models\StudentProfile;
 use App\Models\Subject;
 use App\Models\TeacherProfile;
+use App\Models\TeachingAssignment;
 use App\Models\User;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Support\Facades\DB;
@@ -62,6 +63,10 @@ class CsvImportService
             'model' => Department::class,
             'headers' => ['id_dipartimento', 'id_doc_coord'],
         ],
+        'assignments' => [
+            'model' => TeachingAssignment::class,
+            'headers' => ['id_docente', 'id_classe', 'id_materia'],
+        ],
     ];
 
     public function headers(string $type): array
@@ -106,8 +111,10 @@ class CsvImportService
                 $studentBatch = [];
                 $releasedStudentEmails = [];
                 $departmentIds = in_array($type, ['subjects', 'teachers', 'department-coordinators'], true) ? Department::query()->whereNotNull('internal_id')->pluck('id', 'internal_id')->all() : [];
-                $schoolClassIds = in_array($type, ['teachers', 'students'], true) ? SchoolClass::query()->whereNotNull('internal_id')->pluck('id', 'internal_id')->all() : [];
-                $teacherIds = $type === 'department-coordinators' ? TeacherProfile::query()->whereNotNull('internal_id')->pluck('id', 'internal_id')->all() : [];
+                $schoolClassIds = in_array($type, ['teachers', 'students', 'assignments'], true) ? SchoolClass::query()->whereNotNull('internal_id')->pluck('id', 'internal_id')->all() : [];
+                $teacherIds = in_array($type, ['department-coordinators', 'assignments'], true) ? TeacherProfile::query()->whereNotNull('internal_id')->pluck('id', 'internal_id')->all() : [];
+                $subjectIds = $type === 'assignments' ? Subject::query()->whereNotNull('internal_id')->pluck('id', 'internal_id')->all() : [];
+                $assignmentBatch = [];
                 $studentLookups = $type === 'students'
                     ? $this->loadStudentLookups($handle, count($definition['headers']))
                     : null;
@@ -138,7 +145,7 @@ class CsvImportService
                         $row['id_classe'] = strtoupper($row['id_classe']);
                         $row['indirizzo'] = strtoupper($row['indirizzo']);
                     }
-                    $id = $row[$definition['headers'][0]];
+                    $id = $type === 'assignments' ? implode(' / ', $row) : $row[$definition['headers'][0]];
                     if ($id !== '' && isset($seen[$id])) {
                         $result['errors'][$record] = 'Codice duplicato nel file: '.$id;
 
@@ -154,7 +161,7 @@ class CsvImportService
                         }
                         $seenEmails[$email] = true;
                     }
-                    [$data, $messages] = $this->validateRow($type, $row, $departmentIds, $schoolClassIds, $teacherIds);
+                    [$data, $messages] = $this->validateRow($type, $row, $departmentIds, $schoolClassIds, $teacherIds, $subjectIds);
                     if ($messages !== []) {
                         $result['errors'][$record] = implode(' ', $messages);
 
@@ -260,6 +267,12 @@ class CsvImportService
                                 ->update(['responsible_department_id' => null]);
                             $coordinator?->update(['responsible_department_id' => $department->id]);
                             $result['updated']++;
+                        } elseif ($type === 'assignments') {
+                            $assignmentBatch[] = $data['assignment'];
+                            if (count($assignmentBatch) === 200) {
+                                $this->saveAssignmentBatch($assignmentBatch, $result);
+                                $assignmentBatch = [];
+                            }
                         } elseif ($type === 'departments') {
                             $model = Department::query()->updateOrCreate(['internal_id' => $id], $data);
                             $result[$model->wasRecentlyCreated ? 'inserted' : 'updated']++;
@@ -279,6 +292,9 @@ class CsvImportService
                 if ($studentBatch !== []) {
                     $this->saveStudentBatch($studentBatch);
                 }
+                if ($assignmentBatch !== []) {
+                    $this->saveAssignmentBatch($assignmentBatch, $result);
+                }
 
                 return $result;
             };
@@ -287,6 +303,29 @@ class CsvImportService
         } finally {
             fclose($handle);
         }
+    }
+
+    /**
+     * @param  array<int, array{teacher_profile_id: int, school_class_id: int, subject_id: int}>  $batch
+     */
+    private function saveAssignmentBatch(array $batch, array &$result): void
+    {
+        $existing = TeachingAssignment::query()
+            ->whereIn('teacher_profile_id', array_unique(array_column($batch, 'teacher_profile_id')))
+            ->get(['teacher_profile_id', 'school_class_id', 'subject_id'])
+            ->map(fn (TeachingAssignment $assignment) => $assignment->teacher_profile_id.'-'.$assignment->school_class_id.'-'.$assignment->subject_id)
+            ->flip();
+
+        $updated = count(array_filter($batch, fn (array $row) => $existing->has($row['teacher_profile_id'].'-'.$row['school_class_id'].'-'.$row['subject_id'])));
+        $result['updated'] += $updated;
+        $result['inserted'] += count($batch) - $updated;
+
+        $now = now();
+        TeachingAssignment::query()->upsert(
+            array_map(fn (array $row) => $row + ['created_at' => $now, 'updated_at' => $now], $batch),
+            ['teacher_profile_id', 'school_class_id', 'subject_id'],
+            ['updated_at'],
+        );
     }
 
     private function saveBatch(string $model, array $batch, array &$result): void
@@ -594,10 +633,40 @@ class CsvImportService
      * @param  array<int|string, int>  $departmentIds
      * @param  array<int|string, int>  $schoolClassIds
      * @param  array<int|string, int>  $teacherIds
+     * @param  array<int|string, int>  $subjectIds
      * @return array{array<string, mixed>, array<int, string>}
      */
-    private function validateRow(string $type, array $row, array $departmentIds, array $schoolClassIds, array $teacherIds): array
+    private function validateRow(string $type, array $row, array $departmentIds, array $schoolClassIds, array $teacherIds, array $subjectIds = []): array
     {
+        if ($type === 'assignments') {
+            $validator = Validator::make($row, [
+                'id_docente' => ['required', 'string', 'max:255'],
+                'id_classe' => ['required', 'string', 'max:255'],
+                'id_materia' => ['required', 'string', 'max:255'],
+            ]);
+            if ($validator->fails()) {
+                return [[], $validator->errors()->all()];
+            }
+            if (! isset($teacherIds[$row['id_docente']])) {
+                return [[], ['Il docente indicato non esiste.']];
+            }
+            if (! isset($schoolClassIds[$row['id_classe']])) {
+                return [[], ['La classe indicata non esiste.']];
+            }
+            if (! isset($subjectIds[$row['id_materia']])) {
+                return [[], ['La materia indicata non esiste.']];
+            }
+
+            return [[
+                'description' => 'Docente '.$row['id_docente'].', classe '.$row['id_classe'].', materia '.$row['id_materia'],
+                'assignment' => [
+                    'teacher_profile_id' => $teacherIds[$row['id_docente']],
+                    'school_class_id' => $schoolClassIds[$row['id_classe']],
+                    'subject_id' => $subjectIds[$row['id_materia']],
+                ],
+            ], []];
+        }
+
         if ($type === 'teachers') {
             return $this->validateTeacherRow($row, $departmentIds, $schoolClassIds);
         }

@@ -40,6 +40,7 @@ class DashboardController extends Controller
                 'Classi' => SchoolClass::query()->exists(),
                 'Profili docenti' => TeacherProfile::query()->exists(),
                 'Profili studenti' => StudentProfile::query()->exists(),
+                'Assegnazioni docente-classe-materia' => ! $user->can('assignments.view') || TeachingAssignment::query()->exists(),
             ])->filter(fn (bool $exists) => ! $exists)->keys();
 
             $data['teachersWithoutProfiles'] = User::role('teacher')->doesntHave('teacherProfile')->count();

@@ -56,7 +56,6 @@ it('shows missing and existing data while keeping populated types importable', f
         ->assertSee('1 record presenti')
         ->assertSee('Dati presenti')
         ->assertSee('Da importare: nessun dato')
-        ->assertSee('Formato CSV da definire')
         ->call('selectType', 'categories')
         ->assertSee('id_cat_corso;descrizione');
 });
@@ -1139,6 +1138,33 @@ it('imports department coordinators by replacing, transferring and clearing assi
     }
     $this->assertDatabaseHas('teacher_profiles', ['id' => $cleared->id, 'responsible_department_id' => null]);
     $this->assertDatabaseHas('teacher_profiles', ['id' => $other->id, 'responsible_department_id' => $untouched->id]);
+});
+
+it('imports teaching assignments by internal ids and skips invalid or duplicate rows', function () {
+    $admin = importAdmin();
+    $teacher = TeacherProfile::factory()->create(['internal_id' => 'D1']);
+    $schoolClass = SchoolClass::factory()->create(['internal_id' => '1A']);
+    $otherClass = SchoolClass::factory()->create(['internal_id' => '2B']);
+    $subject = Subject::factory()->create(['internal_id' => 'M1']);
+    $teacher->teachingAssignments()->create(['school_class_id' => $schoolClass->id, 'subject_id' => $subject->id]);
+
+    $component = Livewire::actingAs($admin)->test('pages::imports.index')
+        ->call('selectType', 'assignments')
+        ->assertSee('id_docente;id_classe;id_materia')
+        ->set('file', importCsv("ID_docente;ID_classe;ID_materia\nD1;1A;M1\nD1;2B;M1\nD1;2B;M1\nXX;1A;M1\nD1;XX;M1\nD1;1A;XX\nD1;1A;\n"))
+        ->call('checkFile')
+        ->assertSee('2 validi')
+        ->assertSee('5 con errori');
+
+    $this->assertDatabaseCount('teaching_assignments', 1);
+    $component->call('import')->assertSee('1 inseriti')->assertSee('1 aggiornati')->assertSee('5 scartati');
+
+    $this->assertDatabaseCount('teaching_assignments', 2);
+    $this->assertDatabaseHas('teaching_assignments', [
+        'teacher_profile_id' => $teacher->id,
+        'school_class_id' => $otherClass->id,
+        'subject_id' => $subject->id,
+    ]);
 });
 
 it('rejects unknown and duplicate department coordinator codes without changing invalid rows', function () {
