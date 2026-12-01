@@ -89,6 +89,10 @@ new class extends Component
         <flux:subheading>Studenti della classe</flux:subheading>
     </div>
 
+    <flux:callout icon="information-circle" color="blue">
+        <flux:callout.text>Da questa pagina puoi segnalare gli studenti che necessitano di rinforzo o rimuovere la segnalazione cliccando sull'icona a forma di triangolo accanto al loro nome.</flux:callout.text>
+    </flux:callout>
+
     <flux:card>
         <ul class="divide-y divide-zinc-200 dark:divide-zinc-700">
             @forelse ($students as $student)

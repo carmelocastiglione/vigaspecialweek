@@ -21,6 +21,7 @@ new class extends Component
                     'schoolClass' => fn (BelongsTo $query) => $query->withCount('studentProfiles'),
                     'subject',
                 ])
+                ->withCount('recommendedStudents')
                 ->orderBy('id')
                 ->get(),
         ];
@@ -40,7 +41,7 @@ new class extends Component
                 <flux:card class="flex h-full flex-col gap-3 rounded-2xl border-violet-200 bg-gradient-to-br from-white to-violet-50 shadow-sm transition hover:border-violet-300 hover:shadow-lg dark:border-violet-800 dark:from-zinc-900 dark:to-violet-950">
                     <flux:badge size="sm" color="violet" class="self-start">{{ $assignment->schoolClass->description }}</flux:badge>
                     <flux:heading size="lg" level="2">{{ $assignment->subject->description }}</flux:heading>
-                    <flux:text>Studenti: {{ $assignment->schoolClass->student_profiles_count }}</flux:text>
+                    <flux:text>Studenti: {{ $assignment->schoolClass->student_profiles_count }} / Segnalati: {{ $assignment->recommended_students_count }}</flux:text>
                 </flux:card>
             </a>
         @empty

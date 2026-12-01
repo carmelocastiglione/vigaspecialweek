@@ -42,16 +42,20 @@ it('shows only the teacher assignments with the correct student counts and links
     $secondAssignment = classAssignment($teacher, $firstClass, $otherSubject);
     $emptyAssignment = classAssignment($teacher, $emptyClass, $subject);
     $otherAssignment = classAssignment($otherTeacher, $otherClass, $subject);
-    StudentProfile::factory()->count(2)->create(['school_class_id' => $firstClass->id]);
+    $students = StudentProfile::factory()->count(2)->create(['school_class_id' => $firstClass->id]);
     StudentProfile::factory()->create(['school_class_id' => $otherClass->id]);
+    $firstAssignment->recommendedStudents()->attach($students[0]);
+    $otherClassAssignment = classAssignment($otherTeacher, $firstClass, $subject);
+    $otherClassAssignment->recommendedStudents()->attach($students->modelKeys());
 
     $this->actingAs($teacher->user)->get(route('teacher.classes'))
         ->assertSee('1A')
         ->assertSee('2B')
         ->assertSee('Matematica')
         ->assertSee('Italiano')
-        ->assertSee('Studenti: 2')
-        ->assertSee('Studenti: 0')
+        ->assertSee('Studenti: 2 / Segnalati: 1')
+        ->assertSee('Studenti: 2 / Segnalati: 0')
+        ->assertSee('Studenti: 0 / Segnalati: 0')
         ->assertSee(route('teacher.classes.show', $firstAssignment))
         ->assertSee(route('teacher.classes.show', $secondAssignment))
         ->assertSee(route('teacher.classes.show', $emptyAssignment))
@@ -61,7 +65,9 @@ it('shows only the teacher assignments with the correct student counts and links
     Livewire::actingAs($teacher->user)->test('pages::teacher.classes')
         ->assertViewHas('assignments', fn ($assignments) => $assignments->firstWhere('id', $firstAssignment->id)->schoolClass->student_profiles_count === 2
             && $assignments->firstWhere('id', $secondAssignment->id)->schoolClass->student_profiles_count === 2
-            && $assignments->firstWhere('id', $emptyAssignment->id)->schoolClass->student_profiles_count === 0);
+            && $assignments->firstWhere('id', $emptyAssignment->id)->schoolClass->student_profiles_count === 0
+            && $assignments->firstWhere('id', $firstAssignment->id)->recommended_students_count === 1
+            && $assignments->firstWhere('id', $secondAssignment->id)->recommended_students_count === 0);
 
     $this->get(route('dashboard'))->assertSee(route('teacher.classes'));
 });
