@@ -12,13 +12,20 @@ use App\Models\Category;
 use App\Models\Classroom;
 use App\Models\Department;
 use App\Models\SchoolClass;
+use App\Models\StudentProfile;
 use App\Models\Subject;
 use App\Models\TeacherProfile;
 use App\Models\User;
+use Illuminate\Database\Eloquent\Model;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Validator;
 use Illuminate\Validation\Rule;
 use Illuminate\Validation\ValidationException;
+use LogicException;
+use Spatie\Permission\Events\RoleAttachedEvent;
+use Spatie\Permission\Guard;
+use Spatie\Permission\Models\Role;
+use Spatie\Permission\PermissionRegistrar;
 
 class CsvImportService
 {
@@ -46,6 +53,10 @@ class CsvImportService
         'teachers' => [
             'model' => TeacherProfile::class,
             'headers' => ['id_docente', 'email', 'cognome', 'nome', 'cf', 'data_nascita', 'id_dipartimento', 'ruolo', 'indeterminato', 'id_classe_coord', 'id_resp_dip', 'no_prima ora', 'ore_servizio'],
+        ],
+        'students' => [
+            'model' => StudentProfile::class,
+            'headers' => ['id alunno', 'email', 'cognome', 'nome', 'codice fiscale', 'data nascita', 'id_classe', 'anno corso', 'sezione'],
         ],
         'department-coordinators' => [
             'model' => Department::class,
@@ -92,9 +103,14 @@ class CsvImportService
                 $seenCoordinators = [];
                 $record = 1;
                 $batch = [];
+                $studentBatch = [];
+                $releasedStudentEmails = [];
                 $departmentIds = in_array($type, ['subjects', 'teachers', 'department-coordinators'], true) ? Department::query()->whereNotNull('internal_id')->pluck('id', 'internal_id')->all() : [];
-                $schoolClassIds = $type === 'teachers' ? SchoolClass::query()->whereNotNull('internal_id')->pluck('id', 'internal_id')->all() : [];
+                $schoolClassIds = in_array($type, ['teachers', 'students'], true) ? SchoolClass::query()->whereNotNull('internal_id')->pluck('id', 'internal_id')->all() : [];
                 $teacherIds = $type === 'department-coordinators' ? TeacherProfile::query()->whereNotNull('internal_id')->pluck('id', 'internal_id')->all() : [];
+                $studentLookups = $type === 'students'
+                    ? $this->loadStudentLookups($handle, count($definition['headers']))
+                    : null;
 
                 while (($values = fgetcsv($handle, null, ';', '"', '')) !== false) {
                     $record++;
@@ -129,7 +145,7 @@ class CsvImportService
                         continue;
                     }
                     $seen[$id] = true;
-                    if ($type === 'teachers') {
+                    if (in_array($type, ['teachers', 'students'], true)) {
                         $email = mb_strtolower($row['email']);
                         if ($email !== '' && isset($seenEmails[$email])) {
                             $result['errors'][$record] = 'Email duplicata nel file: '.$row['email'];
@@ -154,9 +170,15 @@ class CsvImportService
                         $seenCoordinators[$row['id_doc_coord']] = true;
                     }
 
+                    if ($type === 'students' && $import && isset($releasedStudentEmails[mb_strtolower($row['email'])])) {
+                        $this->saveStudentBatch($studentBatch);
+                        $studentBatch = [];
+                        $releasedStudentEmails = [];
+                    }
+
                     $schoolClass = null;
-                    $teacher = null;
-                    $teacherUser = null;
+                    $profile = null;
+                    $profileUser = null;
                     if ($type === 'school-classes') {
                         [$schoolClass, $conflict] = $this->findSchoolClass($id, $data['year'], $data['section']);
                         if ($conflict) {
@@ -164,8 +186,8 @@ class CsvImportService
 
                             continue;
                         }
-                    } elseif ($type === 'teachers') {
-                        [$teacher, $teacherUser, $conflict] = $this->findTeacher($id, $data['user']['email']);
+                    } elseif (in_array($type, ['teachers', 'students'], true)) {
+                        [$profile, $profileUser, $conflict] = $this->findProfile($type, $id, $data['user']['email'], $studentLookups);
                         if ($conflict !== null) {
                             $result['errors'][$record] = $conflict;
 
@@ -179,23 +201,49 @@ class CsvImportService
                     }
 
                     if ($import) {
-                        if ($type === 'teachers') {
-                            $isNew = $teacher === null;
-                            $teacherUser ??= new User;
-                            if ($teacherUser->exists && mb_strtolower($teacherUser->email) !== mb_strtolower($data['user']['email'])) {
-                                $teacherUser->forceFill(['email_verified_at' => null]);
+                        if ($type === 'students') {
+                            if ($studentLookups === null || ($profile !== null && ! $profile instanceof StudentProfile)) {
+                                throw new LogicException('Dati del profilo studente non validi.');
                             }
-                            $teacherUser->fill($data['user'])->save();
-                            if (! $teacherUser->hasRole('teacher')) {
-                                $teacherUser->assignRole('teacher');
+                            $studentBatch[] = ['id' => $id, 'data' => $data, 'user' => $profileUser, 'profile' => $profile];
+                            $result[$profile === null ? 'inserted' : 'updated']++;
+
+                            if ($profileUser !== null && mb_strtolower($profileUser->email) !== mb_strtolower($data['user']['email'])) {
+                                $emailKey = $studentLookups['email_keys'][$profileUser->id] ?? null;
+                                if ($emailKey !== null) {
+                                    $studentLookups['users'][$emailKey] = array_values(array_filter(
+                                        $studentLookups['users'][$emailKey],
+                                        fn (User $user) => $user->id !== $profileUser->id,
+                                    ));
+                                    $releasedStudentEmails[$emailKey] = true;
+                                }
                             }
-                            $teacher ??= new TeacherProfile;
+
+                            if (count($studentBatch) === 100) {
+                                $this->saveStudentBatch($studentBatch);
+                                $studentBatch = [];
+                                $releasedStudentEmails = [];
+                            }
+                        } elseif ($type === 'teachers') {
+                            if ($profile !== null && ! $profile instanceof TeacherProfile) {
+                                throw new LogicException('Dati del profilo docente non validi.');
+                            }
+                            $isNew = $profile === null;
+                            $profileUser ??= new User;
+                            if ($profileUser->exists && mb_strtolower($profileUser->email) !== mb_strtolower($data['user']['email'])) {
+                                $profileUser->forceFill(['email_verified_at' => null]);
+                            }
+                            $profileUser->fill($data['user'])->save();
+                            if (! $profileUser->hasRole('teacher')) {
+                                $profileUser->assignRole('teacher');
+                            }
                             $profileData = $data['profile'];
                             if ($profileData['no_first_hour'] === null) {
                                 unset($profileData['no_first_hour']);
                             }
-                            $teacher->fill(['internal_id' => $id] + $profileData);
-                            $teacherUser->teacherProfile()->save($teacher);
+                            $profile ??= new TeacherProfile;
+                            $profile->fill(['internal_id' => $id] + $profileData);
+                            $profileUser->teacherProfile()->save($profile);
                             $result[$isNew ? 'inserted' : 'updated']++;
                         } elseif ($type === 'school-classes') {
                             $model = $schoolClass ?? new SchoolClass;
@@ -228,6 +276,9 @@ class CsvImportService
                 if ($batch !== []) {
                     $this->saveBatch($definition['model'], $batch, $result);
                 }
+                if ($studentBatch !== []) {
+                    $this->saveStudentBatch($studentBatch);
+                }
 
                 return $result;
             };
@@ -244,6 +295,150 @@ class CsvImportService
         $result['updated'] += $existing;
         $result['inserted'] += count($batch) - $existing;
         $model::query()->upsert($batch, ['internal_id'], array_keys($batch[0]));
+    }
+
+    /**
+     * @param  array<int, array{id: string, data: array<string, mixed>, user: ?User, profile: ?StudentProfile}>  $batch
+     */
+    private function saveStudentBatch(array $batch): void
+    {
+        $role = Role::findByName('student', Guard::getDefaultName(User::class));
+        $timestamp = now();
+        $newUsers = [];
+        $updatedUsers = [];
+        $existingUserIds = [];
+
+        foreach ($batch as $item) {
+            $user = $item['user'];
+            $attributes = $item['data']['user'];
+            if ($user === null) {
+                $newUsers[] = $attributes + ['created_at' => $timestamp, 'updated_at' => $timestamp];
+
+                continue;
+            }
+
+            $existingUserIds[] = $user->id;
+            if (mb_strtolower($user->email) !== mb_strtolower($attributes['email'])) {
+                $user->forceFill(['email_verified_at' => null]);
+            }
+            $user->fill($attributes);
+            if ($user->isDirty()) {
+                $updatedUsers[] = [
+                    'id' => $user->id,
+                    'name' => $user->name,
+                    'surname' => $user->surname,
+                    'email' => $user->email,
+                    'email_verified_at' => $user->getRawOriginal('email_verified_at') === null || $user->isDirty('email_verified_at')
+                        ? null
+                        : $user->getRawOriginal('email_verified_at'),
+                ];
+            }
+        }
+
+        $this->updateStudentImportBatch(new User, $updatedUsers);
+        if ($newUsers !== []) {
+            User::query()->insert($newUsers);
+        }
+
+        $newUserIds = $newUsers === []
+            ? []
+            : User::query()->whereIn('email', array_column($newUsers, 'email'))->pluck('id', 'email')->all();
+        $newProfiles = [];
+        $updatedProfiles = [];
+        $userIds = [];
+        foreach ($batch as $item) {
+            $userId = $item['user'] === null
+                ? ($newUserIds[$item['data']['user']['email']] ?? throw new LogicException('Account studente non trovato dopo la creazione.'))
+                : $item['user']->id;
+            $userIds[] = $userId;
+            $profile = $item['profile'];
+            if ($profile !== null) {
+                $profile->fill(['internal_id' => $item['id']] + $item['data']['profile']);
+                if ($profile->isDirty()) {
+                    $updatedProfiles[] = [
+                        'id' => $profile->id,
+                        'internal_id' => $item['id'],
+                        'school_class_id' => $item['data']['profile']['school_class_id'],
+                    ];
+                }
+
+                continue;
+            }
+            $newProfiles[] = [
+                'user_id' => $userId,
+                'internal_id' => $item['id'],
+                'school_class_id' => $item['data']['profile']['school_class_id'],
+                'created_at' => $timestamp,
+                'updated_at' => $timestamp,
+            ];
+        }
+
+        $registrar = app(PermissionRegistrar::class);
+        $roleUsers = $role->users();
+        $teamPivot = [];
+        if ($registrar->teams) {
+            $teamPivot[$registrar->teamsKey] = getPermissionsTeamId();
+            $roleUsers->wherePivot($registrar->teamsKey, getPermissionsTeamId());
+        }
+        $existingRoleIds = $existingUserIds === []
+            ? []
+            : $roleUsers->whereIn('users.id', $existingUserIds)->pluck('users.id')->all();
+        $userIdsWithoutRole = array_values(array_diff($userIds, $existingRoleIds));
+        if ($userIdsWithoutRole !== []) {
+            $role->users()->attach($userIdsWithoutRole, $teamPivot);
+            foreach ($batch as $item) {
+                if ($item['user'] !== null && in_array($item['user']->id, $userIdsWithoutRole, true)) {
+                    $item['user']->unsetRelation('roles');
+                    $item['user']->forgetWildcardPermissionIndex();
+                }
+            }
+            if (config('permission.events_enabled')) {
+                foreach (User::query()->whereIn('id', $userIdsWithoutRole)->get() as $user) {
+                    event(new RoleAttachedEvent($user, [$role->getKey()]));
+                }
+            }
+        }
+
+        $this->updateStudentImportBatch(new StudentProfile, $updatedProfiles);
+        if ($newProfiles !== []) {
+            StudentProfile::query()->insert($newProfiles);
+        }
+    }
+
+    /**
+     * @param  array<int, array<string, mixed>>  $rows
+     */
+    private function updateStudentImportBatch(Model $model, array $rows): void
+    {
+        if ($rows === []) {
+            return;
+        }
+
+        $connection = $model->getConnection();
+        $grammar = $connection->getQueryGrammar();
+        $key = $grammar->wrap($model->getKeyName());
+        $sets = [];
+        $bindings = [];
+        foreach (array_diff(array_keys($rows[0]), [$model->getKeyName()]) as $column) {
+            $wrappedColumn = $grammar->wrap($column);
+            $cases = [];
+            foreach ($rows as $row) {
+                $cases[] = 'WHEN ? THEN ?';
+                $bindings[] = $row[$model->getKeyName()];
+                $bindings[] = $row[$column];
+            }
+            $sets[] = $wrappedColumn.' = CASE '.$key.' '.implode(' ', $cases).' ELSE '.$wrappedColumn.' END';
+        }
+        $sets[] = $grammar->wrap('updated_at').' = ?';
+        $bindings[] = now();
+        $keys = array_column($rows, $model->getKeyName());
+        $bindings = array_merge($bindings, $keys);
+
+        $connection->update(
+            'UPDATE '.$grammar->wrapTable($model->getTable()).' SET '.implode(', ', $sets)
+            .' WHERE '.$key.' IN ('.implode(', ', array_fill(0, count($keys), '?')).')',
+            $bindings,
+        );
     }
 
     private function definition(string $type): array
@@ -285,31 +480,113 @@ class CsvImportService
     }
 
     /**
-     * @return array{?TeacherProfile, ?User, ?string}
+     * @param  resource  $handle
+     * @return array{profiles: array<string, StudentProfile>, users: array<string, array<int, User>>, email_keys: array<int, string>}
      */
-    private function findTeacher(string $id, string $email): array
+    private function loadStudentLookups($handle, int $columnCount): array
     {
-        $teacher = TeacherProfile::query()->with('user')->where('internal_id', $id)->first();
-        $users = User::query()->whereRaw('LOWER(email) = ?', [mb_strtolower($email)])->get();
+        $position = ftell($handle);
+        if ($position === false) {
+            throw ValidationException::withMessages(['file' => 'Impossibile leggere il file CSV.']);
+        }
 
-        if ($users->count() > 1 || ($teacher && $users->isNotEmpty() && (int) $teacher->user_id !== (int) $users->first()->id)) {
+        $ids = [];
+        $emails = [];
+        $records = 0;
+        while (($values = fgetcsv($handle, null, ';', '"', '')) !== false) {
+            if ($values === [null]) {
+                continue;
+            }
+            if (++$records > 5000) {
+                break;
+            }
+            if (count($values) !== $columnCount || ! mb_check_encoding(implode('', $values), 'UTF-8')) {
+                continue;
+            }
+
+            $id = trim((string) $values[0]);
+            $email = mb_strtolower(trim((string) $values[1]));
+            if ($id !== '' && mb_strlen($id) <= 255) {
+                $ids[$id] = $id;
+            }
+            if ($email !== '' && mb_strlen($email) <= 255) {
+                $emails[$email] = $email;
+            }
+        }
+
+        if (fseek($handle, $position) !== 0) {
+            throw ValidationException::withMessages(['file' => 'Impossibile leggere il file CSV.']);
+        }
+
+        $profiles = [];
+        foreach (array_chunk(array_values($ids), 400) as $chunk) {
+            $matches = StudentProfile::query()
+                ->with(['user.teacherProfile', 'user.studentProfile'])
+                ->whereIn('internal_id', $chunk)
+                ->get();
+            foreach ($matches as $profile) {
+                $profiles[$profile->internal_id] = $profile;
+            }
+        }
+
+        $users = [];
+        $emailKeys = [];
+        foreach (array_chunk(array_values($emails), 400) as $chunk) {
+            $matches = User::query()
+                ->select('users.*')
+                ->selectRaw('LOWER(email) as normalized_import_email')
+                ->with(['teacherProfile', 'studentProfile'])
+                ->whereIn(DB::raw('LOWER(email)'), $chunk)
+                ->get();
+            foreach ($matches as $user) {
+                $emailKey = $user->getAttribute('normalized_import_email');
+                $users[$emailKey][] = $user;
+                $emailKeys[$user->id] = $emailKey;
+            }
+        }
+
+        return ['profiles' => $profiles, 'users' => $users, 'email_keys' => $emailKeys];
+    }
+
+    /**
+     * @param  array{profiles: array<string, StudentProfile>, users: array<string, array<int, User>>, email_keys: array<int, string>}|null  $studentLookups
+     * @return array{TeacherProfile|StudentProfile|null, ?User, ?string}
+     */
+    private function findProfile(string $type, string $id, string $email, ?array $studentLookups = null): array
+    {
+        if ($studentLookups !== null) {
+            $profile = $studentLookups['profiles'][$id] ?? null;
+            $users = collect($studentLookups['users'][mb_strtolower($email)] ?? []);
+        } else {
+            $profile = $type === 'teachers'
+                ? TeacherProfile::query()->with('user')->where('internal_id', $id)->first()
+                : StudentProfile::query()->with('user')->where('internal_id', $id)->first();
+            $users = User::query()->whereRaw('LOWER(email) = ?', [mb_strtolower($email)])->get();
+        }
+
+        if ($users->count() > 1 || ($profile && $users->isNotEmpty() && (int) $profile->user_id !== (int) $users->first()->id)) {
             return [null, null, 'L’email è associata a un altro utente.'];
         }
 
-        $user = $teacher ? $teacher->user : $users->first();
+        $user = $profile ? $profile->user : $users->first();
         if ($user) {
             $user->loadMissing(['teacherProfile', 'studentProfile']);
-            if ($user->studentProfile) {
+            if ($type === 'teachers' && $user->studentProfile) {
                 return [null, null, 'L’utente ha già un profilo studente.'];
             }
+            if ($type === 'students' && $user->teacherProfile) {
+                return [null, null, 'L’utente ha già un profilo docente.'];
+            }
 
-            $teacher ??= $user->teacherProfile;
-            if ($teacher && $teacher->internal_id !== null && $teacher->internal_id !== $id) {
-                return [null, null, 'L’utente è già associato a un altro codice docente.'];
+            $profile ??= $type === 'teachers' ? $user->teacherProfile : $user->studentProfile;
+            if ($profile && $profile->internal_id !== null && $profile->internal_id !== $id) {
+                $profileType = $type === 'teachers' ? 'docente' : 'alunno';
+
+                return [null, null, 'L’utente è già associato a un altro codice '.$profileType.'.'];
             }
         }
 
-        return [$teacher, $user, null];
+        return [$profile, $user, null];
     }
 
     /**
@@ -323,6 +600,28 @@ class CsvImportService
     {
         if ($type === 'teachers') {
             return $this->validateTeacherRow($row, $departmentIds, $schoolClassIds);
+        }
+
+        if ($type === 'students') {
+            $validator = Validator::make($row, [
+                'id alunno' => ['required', 'string', 'max:255'],
+                'email' => ['required', 'email', 'max:255'],
+                'nome' => ['required', 'string', 'max:255'],
+                'cognome' => ['required', 'string', 'max:255'],
+                'id_classe' => ['required', 'string', 'max:255'],
+            ]);
+            if ($validator->fails()) {
+                return [[], $validator->errors()->all()];
+            }
+            if (! isset($schoolClassIds[$row['id_classe']])) {
+                return [[], ['La classe indicata non esiste.']];
+            }
+
+            return [[
+                'description' => $row['nome'].' '.$row['cognome'],
+                'user' => ['name' => $row['nome'], 'surname' => $row['cognome'], 'email' => $row['email']],
+                'profile' => ['school_class_id' => $schoolClassIds[$row['id_classe']]],
+            ], []];
         }
 
         if ($type === 'department-coordinators') {

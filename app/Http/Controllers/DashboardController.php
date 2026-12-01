@@ -44,6 +44,7 @@ class DashboardController extends Controller
 
             $data['teachersWithoutProfiles'] = User::role('teacher')->doesntHave('teacherProfile')->count();
             $data['studentsWithoutProfiles'] = User::role('student')->doesntHave('studentProfile')->count();
+            $data['studentsWithoutClass'] = StudentProfile::whereNull('school_class_id')->count();
             $data['classesWithoutStudents'] = SchoolClass::doesntHave('studentProfiles')->count();
             $data['classesWithoutCoordinator'] = SchoolClass::doesntHave('coordinators')->count();
             $data['departmentsWithoutCoordinator'] = Department::doesntHave('coordinators')->count();

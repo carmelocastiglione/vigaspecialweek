@@ -45,7 +45,7 @@ class UserProfileForm extends Form
 
         if ($profile = $user->studentProfile) {
             $this->type = 'student';
-            $this->school_class_id = (string) $profile->school_class_id;
+            $this->school_class_id = $profile->school_class_id === null ? null : (string) $profile->school_class_id;
         } elseif ($profile = $user->teacherProfile) {
             $this->type = 'teacher';
             $this->department_id = (string) $profile->department_id;
@@ -67,7 +67,8 @@ class UserProfileForm extends Form
         ];
 
         if ($this->type === 'student') {
-            $rules['school_class_id'] = ['required', 'integer', 'exists:school_classes,id'];
+            $allowUnassigned = $user?->studentProfile && $user->studentProfile->school_class_id === null;
+            $rules['school_class_id'] = [$allowUnassigned ? 'nullable' : 'required', 'integer', 'exists:school_classes,id'];
         } elseif ($this->type === 'teacher') {
             $rules += [
                 'department_id' => ['required', 'integer', 'exists:departments,id'],

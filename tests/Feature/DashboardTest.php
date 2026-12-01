@@ -75,6 +75,30 @@ it('does not expose assignment indicators to an admin without assignment access'
         ->assertViewHas('teachersWithoutAssignments', null);
 });
 
+it('counts student profiles without a class only for administrators', function () {
+    $this->seed(RoleAndPermissionSeeder::class);
+    $admin = User::factory()->create();
+    $admin->assignRole('admin');
+
+    $this->actingAs($admin)->get(route('dashboard'))
+        ->assertViewHas('studentsWithoutClass', 0);
+
+    StudentProfile::factory()->count(2)->create(['school_class_id' => null]);
+    $assigned = StudentProfile::factory()->create();
+    $assigned->user->assignRole('student');
+    $withoutProfile = User::factory()->create();
+    $withoutProfile->assignRole('student');
+
+    $this->actingAs($admin)->get(route('dashboard'))
+        ->assertSeeHtml('<span>Studenti senza classe:</span> <strong class="text-lg text-zinc-900 dark:text-white">2</strong>')
+        ->assertViewHas('studentsWithoutClass', 2)
+        ->assertViewHas('studentsWithoutProfiles', 1);
+
+    $this->actingAs($assigned->user)->get(route('dashboard'))
+        ->assertDontSee('Studenti senza classe:')
+        ->assertViewMissing('studentsWithoutClass');
+});
+
 it('counts classes without coordinators for administrators', function () {
     $this->seed(RoleAndPermissionSeeder::class);
     $admin = User::factory()->create();

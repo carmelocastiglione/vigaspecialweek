@@ -41,6 +41,8 @@ new class extends Component
 
     public bool $showEmptyModal = false;
 
+    public bool $showClearCoordinatorModal = false;
+
     public bool $deleteTeacherUsers = false;
 
     private const TYPES = [
@@ -51,7 +53,7 @@ new class extends Component
         'school-classes' => ['label' => 'Classi', 'model' => SchoolClass::class, 'available' => true],
         'teachers' => ['label' => 'Docenti', 'model' => TeacherProfile::class, 'available' => true],
         'department-coordinators' => ['label' => 'Coordinatori di dipartimento', 'model' => Department::class, 'available' => true],
-        'students' => ['label' => 'Alunni', 'model' => StudentProfile::class, 'available' => false],
+        'students' => ['label' => 'Alunni', 'model' => StudentProfile::class, 'available' => true],
         'assignments' => ['label' => 'Assegnazioni docente-classe-materia', 'model' => TeachingAssignment::class, 'available' => false],
     ];
 
@@ -155,6 +157,29 @@ new class extends Component
         );
     }
 
+    public function confirmClearDepartmentCoordinators(): void
+    {
+        abort_unless($this->step === 'selection', 403);
+
+        $this->showClearCoordinatorModal = true;
+    }
+
+    public function clearDepartmentCoordinators(): void
+    {
+        abort_unless($this->showClearCoordinatorModal && $this->step === 'selection', 403);
+
+        $cleared = TeacherProfile::query()
+            ->whereNotNull('responsible_department_id')
+            ->update(['responsible_department_id' => null]);
+
+        $this->showClearCoordinatorModal = false;
+
+        Flux::toast(
+            text: "Assegnazioni di coordinatore rimosse: {$cleared}.",
+            variant: 'success',
+        );
+    }
+
     public function with(CsvImportService $importer): array
     {
         $types = [];
@@ -202,7 +227,9 @@ new class extends Component
                             @else
                                 <flux:badge>Formato CSV da definire</flux:badge>
                             @endif
-                            @if ($key !== 'department-coordinators' && ($key !== 'assignments' || (auth()->user()->can('assignments.view') && auth()->user()->can('assignments.delete'))))
+                            @if ($key === 'department-coordinators')
+                                <flux:button variant="danger" wire:click="confirmClearDepartmentCoordinators" :disabled="$item['count'] === 0">Svuota</flux:button>
+                            @elseif ($key !== 'assignments' || (auth()->user()->can('assignments.view') && auth()->user()->can('assignments.delete')))
                                 <flux:button variant="danger" wire:click="confirmEmpty('{{ $key }}')" :disabled="$item['count'] === 0">Svuota</flux:button>
                             @endif
                         </div>
@@ -224,6 +251,16 @@ new class extends Component
                 <div class="flex justify-end gap-3">
                     <flux:button wire:click="$set('showEmptyModal', false)" variant="ghost">Annulla</flux:button>
                     <flux:button wire:click="emptyTable" wire:loading.attr="disabled" wire:target="emptyTable" variant="danger">Conferma svuotamento</flux:button>
+                </div>
+            </div>
+        </flux:modal>
+        <flux:modal wire:model.self="showClearCoordinatorModal">
+            <div class="space-y-5">
+                <flux:heading size="lg">Rimuovi tutti i coordinatori di dipartimento?</flux:heading>
+                <flux:text>Verrà svuotato il campo responsible_department_id per tutti i profili docente assegnati. I profili docente e i dipartimenti non verranno eliminati.</flux:text>
+                <div class="flex justify-end gap-3">
+                    <flux:button wire:click="$set('showClearCoordinatorModal', false)" variant="ghost">Annulla</flux:button>
+                    <flux:button wire:click="clearDepartmentCoordinators" wire:loading.attr="disabled" wire:target="clearDepartmentCoordinators" variant="danger">Conferma svuotamento</flux:button>
                 </div>
             </div>
         </flux:modal>

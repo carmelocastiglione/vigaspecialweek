@@ -1,5 +1,10 @@
 # TODO
 
+- Mettere nelle aule la sigla come descrizione (es: T_02)
+- Modifica del codice interno nella pagina degli studenti
+- Togliere nella pagina degli studenti, alla creazione o alla modifica, il campo classe come obbligatorio
+- Nella pagina delle classi, mettere la gestione degli studenti in una azione separata
+- Aggiungere import coordinatori di classe
 - Controllo delle foreign key (su docente, studente, attività, ecc.): che succede se elimino un docente, una classe o uno studente?
 - Controllare gli svuotamenti nella pagina import
 - Creazione gruppi di rinforzo. Creazione classe con assegnazione al docente di riferimento, poi assegnazione studente alla classe

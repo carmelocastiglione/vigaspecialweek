@@ -2,6 +2,8 @@
 
 use App\Enums\Track;
 use App\Models\SchoolClass;
+use App\Models\StudentProfile;
+use App\Models\Subject;
 use App\Models\TeacherProfile;
 use App\Models\User;
 use Database\Seeders\RoleAndPermissionSeeder;
@@ -130,6 +132,7 @@ it('shows coordinators after the track and leaves the cell empty when none is as
     $admin->assignRole('admin');
     $coordinated = SchoolClass::factory()->create(['description' => '1A', 'internal_id' => 'CLASS-ID-123', 'track' => Track::INFORMATICA]);
     SchoolClass::factory()->create(['description' => '2B', 'track' => Track::AFM]);
+    StudentProfile::factory()->count(2)->create(['school_class_id' => $coordinated->id]);
 
     foreach ([['Anna', 'Rossi'], ['Luca', 'Verdi']] as [$name, $surname]) {
         $user = User::factory()->create(compact('name', 'surname'));
@@ -137,7 +140,7 @@ it('shows coordinators after the track and leaves the cell empty when none is as
     }
 
     $page = Livewire::actingAs($admin)->test('pages::school-classes.index')
-        ->assertSeeInOrder(['Descrizione', 'Indirizzo', 'Coordinatore', 'Data Creazione', 'Azioni'])
+        ->assertSeeInOrder(['Descrizione', 'Indirizzo', 'Alunni', 'Coordinatore', 'Data Creazione', 'Azioni'])
         ->assertDontSee('ID Interno')
         ->assertDontSee('Anno')
         ->assertDontSee('Sezione')
@@ -149,9 +152,11 @@ it('shows coordinators after the track and leaves the cell empty when none is as
 
     expect($xpath->query("//tr[@data-flux-row][td[normalize-space(.)='1A']]")->length)->toBe(1)
         ->and($xpath->evaluate("normalize-space((//tr[@data-flux-row][td[normalize-space(.)='1A']]/td)[2])"))->toBe('Informatica')
-        ->and($xpath->evaluate("normalize-space((//tr[@data-flux-row][td[normalize-space(.)='1A']]/td)[3])"))->toContain('Anna Rossi', 'Luca Verdi')
+        ->and($xpath->evaluate("normalize-space((//tr[@data-flux-row][td[normalize-space(.)='1A']]/td)[3])"))->toBe('2')
+        ->and($xpath->evaluate("normalize-space((//tr[@data-flux-row][td[normalize-space(.)='1A']]/td)[4])"))->toContain('Anna Rossi', 'Luca Verdi')
         ->and($xpath->query("//tr[@data-flux-row][td[normalize-space(.)='2B']]")->length)->toBe(1)
-        ->and($xpath->evaluate("normalize-space((//tr[@data-flux-row][td[normalize-space(.)='2B']]/td)[3])"))->toBe('');
+        ->and($xpath->evaluate("normalize-space((//tr[@data-flux-row][td[normalize-space(.)='2B']]/td)[3])"))->toBe('0')
+        ->and($xpath->evaluate("normalize-space((//tr[@data-flux-row][td[normalize-space(.)='2B']]/td)[4])"))->toBe('');
 });
 
 it('replaces a coordinator and transfers the selected teacher from another class', function () {
@@ -268,4 +273,154 @@ it('does not allow a user without permission to change the coordinator', functio
     $component->call('save')->assertForbidden();
 
     expect($coordinator->fresh()->coordinator_class_id)->toBeNull();
+});
+
+it('lists students and removes and reassigns an existing profile without deleting its account', function () {
+    $this->seed(RoleAndPermissionSeeder::class);
+    $admin = User::factory()->create();
+    $admin->assignRole('admin');
+    $schoolClass = SchoolClass::factory()->create();
+    $student = StudentProfile::factory()->create(['school_class_id' => $schoolClass->id, 'internal_id' => 'ST-1']);
+    $student->user->assignRole('student');
+
+    $component = Livewire::actingAs($admin)->test('pages::school-classes.edit', ['schoolClass' => $schoolClass])
+        ->assertSee($student->user->surname.' '.$student->user->name)
+        ->assertSee($student->user->email)
+        ->call('removeStudent', $student->id)
+        ->assertHasNoErrors()
+        ->assertSee('Nessun alunno in questa classe.')
+        ->assertSee('Senza classe');
+
+    expect($student->fresh()->school_class_id)->toBeNull();
+    $this->assertModelExists($student->user);
+    $this->assertDatabaseHas('student_profiles', ['id' => $student->id, 'internal_id' => 'ST-1', 'school_class_id' => null]);
+    expect($student->user->fresh()->hasRole('student'))->toBeTrue();
+
+    $component->set('studentProfileToAdd', $student->id)->call('addStudent')->assertHasNoErrors();
+    expect($student->fresh()->school_class_id)->toBe($schoolClass->id);
+});
+
+it('transfers an existing student from another class', function () {
+    $this->seed(RoleAndPermissionSeeder::class);
+    $admin = User::factory()->create();
+    $admin->assignRole('admin');
+    $schoolClass = SchoolClass::factory()->create();
+    $otherClass = SchoolClass::factory()->create(['description' => 'Altra classe']);
+    $student = StudentProfile::factory()->create(['school_class_id' => $otherClass->id]);
+
+    Livewire::actingAs($admin)->test('pages::school-classes.edit', ['schoolClass' => $schoolClass])
+        ->assertSee('Altra classe')
+        ->set('studentProfileToAdd', $student->id)
+        ->call('addStudent')
+        ->assertHasNoErrors();
+
+    expect($student->fresh()->school_class_id)->toBe($schoolClass->id);
+});
+
+it('rejects invalid additions and removal of students from another class', function () {
+    $this->seed(RoleAndPermissionSeeder::class);
+    $admin = User::factory()->create();
+    $admin->assignRole('admin');
+    $schoolClass = SchoolClass::factory()->create();
+    $student = StudentProfile::factory()->create();
+    $currentStudent = StudentProfile::factory()->create(['school_class_id' => $schoolClass->id]);
+
+    $component = Livewire::actingAs($admin)->test('pages::school-classes.edit', ['schoolClass' => $schoolClass])
+        ->call('addStudent')
+        ->assertHasErrors(['studentProfileToAdd' => 'required'])
+        ->set('studentProfileToAdd', 99999999)
+        ->call('addStudent')
+        ->assertHasErrors(['studentProfileToAdd' => 'exists'])
+        ->set('studentProfileToAdd', $currentStudent->id)
+        ->call('addStudent')
+        ->assertHasErrors(['studentProfileToAdd'])
+        ->call('removeStudent', $student->id)
+        ->assertHasErrors(['profile.school_class_id']);
+
+    expect($student->fresh()->school_class_id)->not->toBeNull()
+        ->and($currentStudent->fresh()->school_class_id)->toBe($schoolClass->id);
+});
+
+it('blocks removal and transfer of students with recovery recommendations', function () {
+    $this->seed(RoleAndPermissionSeeder::class);
+    $admin = User::factory()->create();
+    $admin->assignRole('admin');
+    $schoolClass = SchoolClass::factory()->create();
+    $otherClass = SchoolClass::factory()->create();
+    $student = StudentProfile::factory()->create(['school_class_id' => $schoolClass->id]);
+    $teacher = TeacherProfile::factory()->create();
+    $assignment = $teacher->teachingAssignments()->create([
+        'school_class_id' => $schoolClass->id,
+        'subject_id' => Subject::factory()->create()->id,
+    ]);
+    $assignment->recommendedStudents()->attach($student);
+
+    Livewire::actingAs($admin)->test('pages::school-classes.edit', ['schoolClass' => $schoolClass])
+        ->call('removeStudent', $student->id)
+        ->assertHasErrors(['profile.school_class_id'])
+        ->assertSee('Rimuovi le segnalazioni di recupero prima di cambiare la classe.');
+
+    Livewire::actingAs($admin)->test('pages::school-classes.edit', ['schoolClass' => $otherClass])
+        ->set('studentProfileToAdd', $student->id)
+        ->call('addStudent')
+        ->assertHasErrors(['profile.school_class_id'])
+        ->assertSee('Rimuovi le segnalazioni di recupero prima di cambiare la classe.');
+
+    expect($student->fresh()->school_class_id)->toBe($schoolClass->id);
+    $this->assertDatabaseHas('recovery_recommendations', ['teaching_assignment_id' => $assignment->id, 'student_profile_id' => $student->id]);
+});
+
+it('preserves both profiles when an inconsistent user is removed from a class', function () {
+    $this->seed(RoleAndPermissionSeeder::class);
+    $admin = User::factory()->create();
+    $admin->assignRole('admin');
+    $schoolClass = SchoolClass::factory()->create();
+    $student = StudentProfile::factory()->create(['school_class_id' => $schoolClass->id]);
+    $teacher = TeacherProfile::factory()->create(['user_id' => $student->user_id]);
+
+    Livewire::actingAs($admin)->test('pages::school-classes.edit', ['schoolClass' => $schoolClass])
+        ->call('removeStudent', $student->id)
+        ->assertHasErrors(['profile.school_class_id'])
+        ->assertSee('Questo utente ha già due profili.');
+
+    expect($student->fresh()->school_class_id)->toBe($schoolClass->id);
+    $this->assertModelExists($teacher);
+});
+
+it('checks class and user permissions when changing students', function () {
+    $this->seed(RoleAndPermissionSeeder::class);
+    $admin = User::factory()->create();
+    $admin->assignRole('admin');
+    $schoolClass = SchoolClass::factory()->create();
+    $student = StudentProfile::factory()->create(['school_class_id' => $schoolClass->id]);
+    $component = Livewire::actingAs($admin)->test('pages::school-classes.edit', ['schoolClass' => $schoolClass]);
+
+    $limitedUser = User::factory()->create();
+    $limitedUser->givePermissionTo('school-classes.edit');
+    $this->actingAs($limitedUser);
+    $component->call('removeStudent', $student->id)->assertForbidden();
+
+    $component = Livewire::actingAs($admin)->test('pages::school-classes.edit', ['schoolClass' => $schoolClass])
+        ->set('studentProfileToAdd', $student->id);
+    $unauthorized = User::factory()->create();
+    $this->actingAs($unauthorized);
+    $component->call('addStudent')->assertForbidden();
+
+    expect($student->fresh()->school_class_id)->toBe($schoolClass->id);
+});
+
+it('allows editing an unassigned student without requiring a class', function () {
+    $this->seed(RoleAndPermissionSeeder::class);
+    $admin = User::factory()->create();
+    $admin->assignRole('admin');
+    $student = StudentProfile::factory()->create(['school_class_id' => null]);
+    $student->user->assignRole('student');
+
+    Livewire::actingAs($admin)->test('pages::users.edit', ['user' => $student->user])
+        ->set('name', 'Nuovo nome')
+        ->call('save')
+        ->assertHasNoErrors();
+
+    expect($student->fresh()->school_class_id)->toBeNull()
+        ->and($student->user->fresh()->name)->toBe('Nuovo nome');
 });

@@ -9,7 +9,7 @@ use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\BelongsToMany;
 
-#[Fillable(['school_class_id'])]
+#[Fillable(['school_class_id', 'internal_id'])]
 class StudentProfile extends Model
 {
     /** @use HasFactory<StudentProfileFactory> */

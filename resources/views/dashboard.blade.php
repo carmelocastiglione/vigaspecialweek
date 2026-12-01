@@ -87,6 +87,7 @@
                         <ul class="mt-4 grid gap-3 sm:grid-cols-2">
                             <li class="flex items-center justify-between gap-3 rounded-xl bg-zinc-50 p-3 text-sm text-zinc-700 dark:bg-zinc-800 dark:text-zinc-300"><span>Docenti senza profilo:</span> <strong class="text-lg text-zinc-900 dark:text-white">{{ $teachersWithoutProfiles }}</strong></li>
                             <li class="flex items-center justify-between gap-3 rounded-xl bg-zinc-50 p-3 text-sm text-zinc-700 dark:bg-zinc-800 dark:text-zinc-300"><span>Studenti senza profilo:</span> <strong class="text-lg text-zinc-900 dark:text-white">{{ $studentsWithoutProfiles }}</strong></li>
+                            <li class="flex items-center justify-between gap-3 rounded-xl bg-zinc-50 p-3 text-sm text-zinc-700 dark:bg-zinc-800 dark:text-zinc-300"><span>Studenti senza classe:</span> <strong class="text-lg text-zinc-900 dark:text-white">{{ $studentsWithoutClass }}</strong></li>
                             @if ($teachersWithoutAssignments !== null)
                                 <li class="flex items-center justify-between gap-3 rounded-xl bg-zinc-50 p-3 text-sm text-zinc-700 dark:bg-zinc-800 dark:text-zinc-300"><span>Docenti senza assegnazioni:</span> <strong class="text-lg text-zinc-900 dark:text-white">{{ $teachersWithoutAssignments }}</strong></li>
                             @endif

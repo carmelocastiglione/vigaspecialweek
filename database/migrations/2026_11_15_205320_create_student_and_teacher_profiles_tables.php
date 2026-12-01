@@ -14,7 +14,8 @@ return new class extends Migration
         Schema::create('student_profiles', function (Blueprint $table) {
             $table->id();
             $table->foreignId('user_id')->unique()->constrained()->cascadeOnDelete();
-            $table->foreignId('school_class_id')->constrained()->restrictOnDelete();
+            $table->foreignId('school_class_id')->nullable()->constrained()->restrictOnDelete();
+            $table->string('internal_id')->nullable()->unique();
             $table->timestamps();
         });
 

@@ -74,6 +74,7 @@ new class extends Component
 
         $schoolClasses = SchoolClass::query()
             ->with('coordinators.user')
+            ->withCount('studentProfiles')
             ->when($this->search, function ($query) {
                 $query->where('description', 'ilike', "%{$this->search}%");
             })
@@ -119,6 +120,7 @@ new class extends Component
                 <flux:table.columns>
                     <flux:table.column sortable :sorted="$sortField === 'description'" :direction="$sortDirection" wire:click="sortBy('description')">Descrizione</flux:table.column>
                     <flux:table.column >Indirizzo</flux:table.column>
+                    <flux:table.column>Alunni</flux:table.column>
                     <flux:table.column>Coordinatore</flux:table.column>
                     <flux:table.column sortable :sorted="$sortField === 'created_at'" :direction="$sortDirection" wire:click="sortBy('created_at')">Data Creazione</flux:table.column>
                     <flux:table.column>Azioni</flux:table.column>
@@ -131,6 +133,9 @@ new class extends Component
                         </flux:table.cell>
                         <flux:table.cell>
                             {{ $schoolClass->track?->label() }}
+                        </flux:table.cell>
+                        <flux:table.cell>
+                            {{ $schoolClass->student_profiles_count }}
                         </flux:table.cell>
                         <flux:table.cell>
                             @foreach ($schoolClass->coordinators as $coordinator)

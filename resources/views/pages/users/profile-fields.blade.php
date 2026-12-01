@@ -18,9 +18,9 @@
 
     @if ($profile->type === 'student')
         <flux:field>
-            <flux:label>Classe *</flux:label>
+            <flux:label>Classe @if (! ($hasProfile && $initialProfileType === 'student' && $user->studentProfile->school_class_id === null))*@endif</flux:label>
             <flux:select wire:model="profile.school_class_id">
-                <option value="">Seleziona una classe</option>
+                <option value="">@if ($hasProfile && $initialProfileType === 'student' && $user->studentProfile->school_class_id === null)Nessuna classe @else Seleziona una classe @endif</option>
                 @foreach ($schoolClasses as $schoolClass)
                     <option value="{{ $schoolClass->id }}" wire:key="student-class-{{ $schoolClass->id }}">{{ $schoolClass->description }}</option>
                 @endforeach
