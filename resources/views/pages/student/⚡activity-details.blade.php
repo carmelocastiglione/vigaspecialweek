@@ -1,6 +1,8 @@
 <?php
 
 use App\Models\Activity;
+use App\Models\User;
+use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Gate;
 use Livewire\Component;
 
@@ -15,11 +17,38 @@ new class extends Component
         $this->activity = $activity;
     }
 
+    public function like(): void
+    {
+        Gate::authorize('likeActivityAsStudent', $this->activity);
+
+        $this->activity->likeBy($this->currentUser());
+    }
+
+    public function unlike(): void
+    {
+        Gate::authorize('likeActivityAsStudent', $this->activity);
+
+        $this->currentUser()->likedActivities()->detach($this->activity->id);
+    }
+
     public function with(): array
     {
         Gate::authorize('viewStudentActivity', $this->activity);
 
-        return [];
+        $this->activity->loadMissing(['user', 'secondaryUser', 'enrichmentActivity.category']);
+
+        return [
+            'likedByCurrentUser' => $this->activity->likedByUsers()->whereKey($this->currentUser()->id)->exists(),
+        ];
+    }
+
+    private function currentUser(): User
+    {
+        $user = Auth::user();
+
+        abort_unless($user instanceof User, 403);
+
+        return $user;
     }
 };
 ?>
@@ -32,12 +61,75 @@ new class extends Component
     </div>
 
     <flux:card class="flex flex-col items-start gap-5 rounded-2xl border-violet-200 bg-gradient-to-br from-white to-violet-50 dark:border-violet-800 dark:from-zinc-900 dark:to-violet-950">
-        <flux:badge size="sm" color="violet">{{ $activity->activity_type->label() }}</flux:badge>
+        @if ($activity->enrichmentActivity?->category)
+            <flux:badge size="sm" color="violet">{{ $activity->enrichmentActivity->category->description }}</flux:badge>
+        @endif
         <flux:heading size="xl" level="1">{{ $activity->title }}</flux:heading>
 
         <div class="flex flex-col gap-2">
             <flux:heading level="2">Descrizione</flux:heading>
-            <flux:text class="whitespace-pre-line">{{ $activity->description ?: 'Nessuna descrizione disponibile.' }}</flux:text>
+            <flux:text class="whitespace-pre-line text-base">{{ $activity->description ?: 'Nessuna descrizione disponibile.' }}</flux:text>
         </div>
+
+        <dl class="grid w-full gap-4 text-sm sm:grid-cols-2">
+            <div>
+                <dt class="font-semibold">Docenti</dt>
+                <dd>
+                    @if ($activity->user)
+                        {{ $activity->user->name }} {{ $activity->user->surname }}
+                    @endif
+                    @if ($activity->user && $activity->secondaryUser), @endif
+                    @if ($activity->secondaryUser)
+                        {{ $activity->secondaryUser->name }} {{ $activity->secondaryUser->surname }}
+                    @endif
+                    @if (! $activity->user && ! $activity->secondaryUser)
+                        Non specificati
+                    @endif
+                </dd>
+            </div>
+            <div>
+                <dt class="font-semibold">Tipo di aula</dt>
+                <dd>{{ $activity->classroom_type->label() }}</dd>
+            </div>
+            <div>
+                <dt class="font-semibold">Numero massimo di studenti</dt>
+                <dd>{{ $activity->max_students }}</dd>
+            </div>
+            <div>
+                <dt class="font-semibold">Durata</dt>
+                <dd>{{ $activity->duration }} {{ $activity->duration === 1 ? 'ora' : 'ore' }}</dd>
+            </div>
+            <div>
+                <dt class="font-semibold">Indirizzo</dt>
+                <dd>{{ $activity->track?->label() ?? 'Non specificato' }}</dd>
+            </div>
+            <div>
+                <dt class="font-semibold">Beneficiari</dt>
+                <dd>{{ $activity->track_group?->label() ?? 'Non specificati' }}</dd>
+            </div>
+            <div>
+                <dt class="font-semibold">Attività esterna</dt>
+                <dd>{{ match ($activity->enrichmentActivity?->external) {
+                    true => 'Sì',
+                    false => 'No',
+                    default => 'Non specificato',
+                } }}</dd>
+            </div>
+        </dl>
+
+        <div class="flex flex-col gap-2">
+            <flux:heading level="2">Note</flux:heading>
+            <flux:text class="whitespace-pre-line">{{ filled($activity->note) ? $activity->note : 'Nessuna nota disponibile.' }}</flux:text>
+        </div>
+
+        <flux:button
+            type="button"
+            :variant="$likedByCurrentUser ? 'filled' : 'primary'"
+            wire:click.preserve-scroll="{{ $likedByCurrentUser ? 'unlike' : 'like' }}"
+            wire:loading.attr="disabled"
+            wire:target="like,unlike"
+        >
+            {{ $likedByCurrentUser ? 'Rimuovi dai preferiti' : 'Aggiungi ai preferiti' }}
+        </flux:button>
     </flux:card>
 </div>

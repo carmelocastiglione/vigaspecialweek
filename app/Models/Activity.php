@@ -14,6 +14,7 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\BelongsToMany;
 use Illuminate\Database\Eloquent\Relations\HasOne;
 use Illuminate\Support\Carbon;
+use Illuminate\Support\Facades\DB;
 
 /**
  * @property int $id
@@ -82,6 +83,18 @@ class Activity extends Model
     public function likedByUsers(): BelongsToMany
     {
         return $this->belongsToMany(User::class, 'activity_likes')->withTimestamps();
+    }
+
+    public function likeBy(User $user): void
+    {
+        $now = now();
+
+        DB::table('activity_likes')->upsert([
+            'activity_id' => $this->id,
+            'user_id' => $user->id,
+            'created_at' => $now,
+            'updated_at' => $now,
+        ], ['activity_id', 'user_id'], ['user_id']);
     }
 
     public function remedialActivity(): HasOne

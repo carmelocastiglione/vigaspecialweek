@@ -1,7 +1,12 @@
 <?php
 
 use App\Enums\ActivityType;
+use App\Enums\ClassroomType;
+use App\Enums\Track;
+use App\Enums\TrackGroup;
 use App\Models\Activity;
+use App\Models\Category;
+use App\Models\EnrichmentActivity;
 use App\Models\User;
 use Database\Seeders\RoleAndPermissionSeeder;
 use Illuminate\Support\Facades\Gate;
@@ -36,6 +41,219 @@ it('lists only enrichment activities for students', function () {
         ->assertDontSee('Recupero di matematica');
 });
 
+it('filters enrichment activities by title and restores the list when search is cleared', function () {
+    $student = User::factory()->create();
+    $student->assignRole('student');
+    Activity::factory()->create(['title' => 'Laboratorio creativo', 'activity_type' => ActivityType::ENRICHMENT]);
+    Activity::factory()->create(['title' => 'Corso di musica 0', 'description' => 'Laboratorio', 'activity_type' => ActivityType::ENRICHMENT]);
+    Activity::factory()->create(['title' => 'Laboratorio di rinforzo', 'activity_type' => ActivityType::REMEDIAL]);
+
+    Livewire::actingAs($student)->test('pages::student.activities')
+        ->set('search', 'CREATIVO')
+        ->assertSee('Laboratorio creativo')
+        ->assertDontSee('Corso di musica 0')
+        ->assertDontSee('Laboratorio di rinforzo')
+        ->set('search', '0')
+        ->assertSee('Corso di musica 0')
+        ->assertDontSee('Laboratorio creativo')
+        ->set('search', '')
+        ->assertSee('Laboratorio creativo')
+        ->assertSee('Corso di musica 0')
+        ->assertDontSee('Laboratorio di rinforzo');
+});
+
+it('returns to the first page when the activity search changes', function () {
+    $student = User::factory()->create();
+    $student->assignRole('student');
+    Activity::factory()->count(16)->create(['title' => 'Altra attività', 'activity_type' => ActivityType::ENRICHMENT]);
+    Activity::factory()->create(['title' => 'Laboratorio unico', 'activity_type' => ActivityType::ENRICHMENT]);
+
+    Livewire::actingAs($student)->test('pages::student.activities')
+        ->call('setPage', 2)
+        ->set('search', 'unico')
+        ->assertSee('Laboratorio unico')
+        ->assertDontSee('Altra attività');
+});
+
+it('filters beneficiaries exactly while tutti includes every group and missing values', function () {
+    $student = User::factory()->create();
+    $student->assignRole('student');
+    Activity::factory()->create(['title' => 'Attività primo biennio', 'track_group' => TrackGroup::BIENNIO]);
+    Activity::factory()->create(['title' => 'Attività secondo triennio', 'track_group' => TrackGroup::TRIENNIO]);
+    Activity::factory()->create(['title' => 'Attività tutti i gruppi', 'track_group' => TrackGroup::TUTTI]);
+    Activity::factory()->create(['title' => 'Attività gruppo assente', 'track_group' => null]);
+
+    Livewire::actingAs($student)->test('pages::student.activities')
+        ->assertSee('Attività primo biennio')
+        ->assertSee('Attività secondo triennio')
+        ->assertSee('Attività tutti i gruppi')
+        ->assertSee('Attività gruppo assente')
+        ->set('beneficiaries', TrackGroup::BIENNIO->value)
+        ->assertSee('Attività primo biennio')
+        ->assertDontSee('Attività secondo triennio')
+        ->assertDontSee('Attività tutti i gruppi')
+        ->assertDontSee('Attività gruppo assente')
+        ->set('beneficiaries', TrackGroup::TRIENNIO->value)
+        ->assertDontSee('Attività primo biennio')
+        ->assertSee('Attività secondo triennio')
+        ->assertDontSee('Attività tutti i gruppi')
+        ->assertDontSee('Attività gruppo assente')
+        ->set('beneficiaries', TrackGroup::TUTTI->value)
+        ->assertSee('Attività primo biennio')
+        ->assertSee('Attività secondo triennio')
+        ->assertSee('Attività tutti i gruppi')
+        ->assertSee('Attività gruppo assente');
+});
+
+it('combines search, beneficiaries, category and either teacher assignment', function () {
+    $student = User::factory()->create();
+    $student->assignRole('student');
+    $teacher = User::factory()->create(['name' => 'Giulia', 'surname' => 'Verdi']);
+    $otherTeacher = User::factory()->create();
+    $category = Category::factory()->create(['description' => 'Scienze']);
+    $otherCategory = Category::factory()->create(['description' => 'Musica']);
+    $activities = [
+        ['Laboratorio principale', TrackGroup::BIENNIO, $category->id, $teacher->id, null, ActivityType::ENRICHMENT],
+        ['Laboratorio secondario', TrackGroup::BIENNIO, $category->id, null, $teacher->id, ActivityType::ENRICHMENT],
+        ['Laboratorio altra categoria', TrackGroup::BIENNIO, $otherCategory->id, $teacher->id, null, ActivityType::ENRICHMENT],
+        ['Laboratorio altro gruppo', TrackGroup::TRIENNIO, $category->id, $teacher->id, null, ActivityType::ENRICHMENT],
+        ['Laboratorio altro docente', TrackGroup::BIENNIO, $category->id, $otherTeacher->id, null, ActivityType::ENRICHMENT],
+        ['Corso titolo diverso', TrackGroup::BIENNIO, $category->id, $teacher->id, null, ActivityType::ENRICHMENT],
+        ['Laboratorio rinforzo', TrackGroup::BIENNIO, null, null, $teacher->id, ActivityType::REMEDIAL],
+    ];
+
+    foreach ($activities as [$title, $group, $categoryId, $userId, $secondaryUserId, $type]) {
+        $activity = Activity::factory()->create([
+            'title' => $title,
+            'track_group' => $group,
+            'user_id' => $userId,
+            'secondary_user_id' => $secondaryUserId,
+            'activity_type' => $type,
+        ]);
+        if ($type === ActivityType::ENRICHMENT) {
+            EnrichmentActivity::factory()->create(['activity_id' => $activity->id, 'category_id' => $categoryId]);
+        }
+    }
+
+    Livewire::actingAs($student)->test('pages::student.activities')
+        ->assertSee('Verdi Giulia')
+        ->set('search', 'laboratorio')
+        ->set('beneficiaries', TrackGroup::BIENNIO->value)
+        ->set('categoryId', (string) $category->id)
+        ->set('teacherId', (string) $teacher->id)
+        ->assertSee('Laboratorio principale')
+        ->assertSee('Laboratorio secondario')
+        ->assertDontSee('Laboratorio altra categoria')
+        ->assertDontSee('Laboratorio altro gruppo')
+        ->assertDontSee('Laboratorio altro docente')
+        ->assertDontSee('Corso titolo diverso')
+        ->assertDontSee('Laboratorio rinforzo');
+});
+
+it('returns to the first page when a filter changes', function (string $filter) {
+    $student = User::factory()->create();
+    $student->assignRole('student');
+    $teacher = User::factory()->create(['name' => 'Secondario', 'surname' => 'Docente']);
+    $category = Category::factory()->create();
+    Activity::factory()->count(16)->create(['title' => 'Altra attività']);
+    $activity = Activity::factory()->create([
+        'title' => 'Risultato unico',
+        'track_group' => TrackGroup::BIENNIO,
+        'secondary_user_id' => $teacher->id,
+    ]);
+    EnrichmentActivity::factory()->create(['activity_id' => $activity->id, 'category_id' => $category->id]);
+    $values = [
+        'beneficiaries' => TrackGroup::BIENNIO->value,
+        'categoryId' => (string) $category->id,
+        'teacherId' => (string) $teacher->id,
+    ];
+
+    Livewire::actingAs($student)->test('pages::student.activities')
+        ->assertSee('Docente Secondario')
+        ->call('setPage', 2)
+        ->set($filter, $values[$filter])
+        ->assertSee('Risultato unico')
+        ->assertDontSee('Altra attività');
+})->with(['beneficiaries', 'categoryId', 'teacherId']);
+
+it('shows only the current student likes alongside the other filters', function () {
+    $student = User::factory()->create();
+    $student->assignRole('student');
+    $otherStudent = User::factory()->create();
+    $teacher = User::factory()->create();
+    $category = Category::factory()->create();
+    $matching = Activity::factory()->create([
+        'title' => 'Laboratorio preferito',
+        'track_group' => TrackGroup::BIENNIO,
+        'secondary_user_id' => $teacher->id,
+    ]);
+    $otherLike = Activity::factory()->create([
+        'title' => 'Laboratorio di altri',
+        'track_group' => TrackGroup::BIENNIO,
+        'secondary_user_id' => $teacher->id,
+    ]);
+    $differentTitle = Activity::factory()->create([
+        'title' => 'Corso preferito',
+        'track_group' => TrackGroup::BIENNIO,
+        'secondary_user_id' => $teacher->id,
+    ]);
+    foreach ([$matching, $otherLike, $differentTitle] as $activity) {
+        EnrichmentActivity::factory()->create(['activity_id' => $activity->id, 'category_id' => $category->id]);
+    }
+    $student->likedActivities()->attach([$matching->id, $differentTitle->id]);
+    $otherStudent->likedActivities()->attach($otherLike);
+
+    Livewire::actingAs($student)->test('pages::student.activities')
+        ->set('search', 'Laboratorio')
+        ->set('beneficiaries', TrackGroup::BIENNIO->value)
+        ->set('categoryId', (string) $category->id)
+        ->set('teacherId', (string) $teacher->id)
+        ->assertSee('Laboratorio preferito')
+        ->assertSee('Laboratorio di altri')
+        ->set('showLikedOnly', true)
+        ->assertSee('Laboratorio preferito')
+        ->assertDontSee('Laboratorio di altri')
+        ->assertDontSee('Corso preferito')
+        ->call('unlike', $matching)
+        ->assertDontSee('Laboratorio preferito')
+        ->assertSee('Nessuna attività disponibile.')
+        ->set('showLikedOnly', false)
+        ->assertSee('Laboratorio preferito')
+        ->assertSee('Laboratorio di altri');
+});
+
+it('returns to the first page when filtering liked activities', function () {
+    $student = User::factory()->create();
+    $student->assignRole('student');
+    Activity::factory()->count(16)->create(['title' => 'Altra attività']);
+    $liked = Activity::factory()->create(['title' => 'Preferita unica']);
+    $student->likedActivities()->attach($liked);
+
+    Livewire::actingAs($student)->test('pages::student.activities')
+        ->call('setPage', 2)
+        ->set('showLikedOnly', true)
+        ->assertSee('Preferita unica')
+        ->assertDontSee('Altra attività');
+});
+
+it('shows activity categories instead of types and handles missing categories', function () {
+    $student = User::factory()->create();
+    $student->assignRole('student');
+    $activity = Activity::factory()->create(['title' => 'Attività con categoria']);
+    $category = Category::factory()->create(['description' => 'Arte e musica']);
+    EnrichmentActivity::factory()->create(['activity_id' => $activity->id, 'category_id' => $category->id]);
+    $uncategorized = Activity::factory()->create(['title' => 'Attività senza categoria']);
+    EnrichmentActivity::factory()->create(['activity_id' => $uncategorized->id, 'category_id' => null]);
+    Activity::factory()->create(['title' => 'Attività senza dettagli']);
+
+    $this->actingAs($student)->get(route('student.activities'))
+        ->assertOk()
+        ->assertSee('Arte e musica')
+        ->assertSee('Attività senza categoria')
+        ->assertSee('Attività senza dettagli')
+        ->assertDontSee('Potenziamento');
+});
+
 it('shows enrichment activity details to students', function () {
     $student = User::factory()->create();
     $student->assignRole('student');
@@ -48,6 +266,91 @@ it('shows enrichment activity details to students', function () {
         ->assertSee('Laboratorio creativo');
 });
 
+it('shows all available enrichment activity details', function () {
+    $student = User::factory()->create();
+    $student->assignRole('student');
+    $teacher = User::factory()->create(['name' => 'Giulia', 'surname' => 'Verdi']);
+    $secondaryTeacher = User::factory()->create(['name' => 'Marco', 'surname' => 'Rossi']);
+    $category = Category::factory()->create(['description' => 'Arte e musica']);
+    $activity = Activity::factory()->create([
+        'title' => 'Laboratorio creativo',
+        'description' => 'Una descrizione',
+        'user_id' => $teacher->id,
+        'secondary_user_id' => $secondaryTeacher->id,
+        'classroom_type' => ClassroomType::BIBLIOTECA,
+        'max_students' => 17,
+        'duration' => 3,
+        'track' => Track::INFORMATICA,
+        'track_group' => TrackGroup::TRIENNIO,
+        'note' => 'Materiale necessario',
+    ]);
+    EnrichmentActivity::factory()->create([
+        'activity_id' => $activity->id,
+        'category_id' => $category->id,
+        'external' => true,
+    ]);
+
+    $this->actingAs($student)->get(route('student.activities.show', $activity))
+        ->assertSeeInOrder([
+            'Arte e musica', 'Laboratorio creativo', 'Una descrizione', 'Docenti', 'Giulia Verdi', 'Marco Rossi',
+            'Tipo di aula', 'Biblioteca', 'Numero massimo di studenti', '17', 'Durata', '3 ore',
+            'Indirizzo', 'Informatica', 'Beneficiari', 'Triennio', 'Attività esterna', 'Sì',
+            'Note', 'Materiale necessario',
+        ])
+        ->assertDontSee('Potenziamento');
+});
+
+it('handles unspecified details without treating them as false', function (bool $hasEnrichment, ?bool $external, string $expectedExternal) {
+    $student = User::factory()->create();
+    $student->assignRole('student');
+    $secondaryTeacher = User::factory()->create(['name' => 'Marco', 'surname' => 'Rossi']);
+    $activity = Activity::factory()->create([
+        'title' => 'Laboratorio essenziale',
+        'secondary_user_id' => $secondaryTeacher->id,
+        'duration' => 1,
+        'track' => null,
+        'track_group' => null,
+        'note' => null,
+    ]);
+    if ($hasEnrichment) {
+        EnrichmentActivity::factory()->create([
+            'activity_id' => $activity->id,
+            'category_id' => null,
+            'external' => $external,
+        ]);
+    }
+
+    $this->actingAs($student)->get(route('student.activities.show', $activity))
+        ->assertSeeInOrder([
+            'Laboratorio essenziale', 'Docenti', 'Marco Rossi', 'Durata', '1 ora',
+            'Indirizzo', 'Non specificato', 'Beneficiari', 'Non specificati',
+            'Attività esterna', $expectedExternal, 'Note', 'Nessuna nota disponibile.',
+        ])
+        ->assertDontSee('Potenziamento');
+})->with([
+    'missing enrichment' => [false, null, 'Non specificato'],
+    'unspecified external status' => [true, null, 'Non specificato'],
+    'internal activity' => [true, false, 'No'],
+]);
+
+it('escapes user-provided activity details', function () {
+    $student = User::factory()->create();
+    $student->assignRole('student');
+    $teacher = User::factory()->create(['name' => '<script>teacher</script>']);
+    $category = Category::factory()->create(['description' => '<script>category</script>']);
+    $activity = Activity::factory()->create([
+        'user_id' => $teacher->id,
+        'note' => '<script>note</script>',
+    ]);
+    EnrichmentActivity::factory()->create(['activity_id' => $activity->id, 'category_id' => $category->id]);
+
+    $response = $this->actingAs($student)->get(route('student.activities.show', $activity));
+
+    foreach (['<script>teacher</script>', '<script>category</script>', '<script>note</script>'] as $value) {
+        $response->assertSee($value)->assertDontSee($value, false);
+    }
+});
+
 it('forbids students from viewing remedial activity details', function () {
     $student = User::factory()->create();
     $student->assignRole('student');
@@ -56,6 +359,56 @@ it('forbids students from viewing remedial activity details', function () {
     $this->actingAs($student)->get(route('student.activities.show', $activity))
         ->assertForbidden();
 });
+
+it('adds and removes the current student favorite from activity details', function () {
+    $student = User::factory()->create();
+    $student->assignRole('student');
+    $otherStudent = User::factory()->create();
+    $activity = Activity::factory()->create();
+    $otherStudent->likedActivities()->attach($activity);
+
+    $component = Livewire::actingAs($student)->test('pages::student.activity-details', ['activity' => $activity])
+        ->assertSee('Aggiungi ai preferiti')
+        ->assertDontSee('Rimuovi dai preferiti')
+        ->call('like')
+        ->assertSee('Rimuovi dai preferiti')
+        ->call('like');
+
+    expect($activity->likedByUsers()->count())->toBe(2);
+    $this->assertDatabaseHas('activity_likes', ['activity_id' => $activity->id, 'user_id' => $student->id]);
+    $this->actingAs($student)->get(route('dashboard'))->assertSee($activity->title);
+
+    $component->call('unlike')
+        ->assertSee('Aggiungi ai preferiti')
+        ->assertDontSee('Rimuovi dai preferiti');
+
+    $this->assertDatabaseMissing('activity_likes', ['activity_id' => $activity->id, 'user_id' => $student->id]);
+    $this->assertDatabaseHas('activity_likes', ['activity_id' => $activity->id, 'user_id' => $otherStudent->id]);
+});
+
+it('shows the remove button for an existing favorite', function () {
+    $student = User::factory()->create();
+    $student->assignRole('student');
+    $activity = Activity::factory()->create();
+    $student->likedActivities()->attach($activity);
+
+    Livewire::actingAs($student)->test('pages::student.activity-details', ['activity' => $activity])
+        ->assertSee('Rimuovi dai preferiti')
+        ->assertDontSee('Aggiungi ai preferiti');
+});
+
+it('refuses favorite changes when the activity is no longer available to students', function (string $action) {
+    $student = User::factory()->create();
+    $student->assignRole('student');
+    $activity = Activity::factory()->create();
+    $student->likedActivities()->attach($activity);
+    $component = Livewire::actingAs($student)->test('pages::student.activity-details', ['activity' => $activity]);
+    $activity->update(['activity_type' => ActivityType::REMEDIAL]);
+
+    $component->call($action)->assertForbidden();
+
+    $this->assertDatabaseHas('activity_likes', ['activity_id' => $activity->id, 'user_id' => $student->id]);
+})->with(['like', 'unlike']);
 
 it('allows students to like enrichment activities', function () {
     $student = User::factory()->create();

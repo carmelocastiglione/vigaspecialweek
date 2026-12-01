@@ -198,7 +198,13 @@
                             <flux:text class="mt-4">{{ $favoriteCount }} attività con il tuo like. @if ($favoriteCount > 5) Prime 5 in ordine alfabetico: @endif</flux:text>
                             <ul class="mt-4 space-y-2 text-sm text-zinc-700 dark:text-zinc-300">
                                 @forelse ($favoriteActivities as $activity)
-                                    <li class="break-words rounded-xl bg-zinc-50 p-3 dark:bg-zinc-800">{{ $activity->title }}</li>
+                                    <li class="break-words rounded-xl bg-zinc-50 dark:bg-zinc-800">
+                                        @can('viewStudentActivity', $activity)
+                                            <a href="{{ route('student.activities.show', $activity) }}" wire:navigate class="block rounded-xl p-3 hover:bg-violet-50 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-violet-600 dark:hover:bg-violet-950/40">{{ $activity->title }}</a>
+                                        @else
+                                            <span class="block p-3">{{ $activity->title }} <span class="text-zinc-500 dark:text-zinc-400">(Dettagli non disponibili)</span></span>
+                                        @endcan
+                                    </li>
                                 @empty
                                     <li>Non hai ancora messo like a nessuna attività.</li>
                                 @endforelse

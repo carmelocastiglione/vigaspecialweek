@@ -263,6 +263,28 @@ it('shows students only their own favorite activities', function () {
         ->assertDontSee('Dati da completare');
 });
 
+it('links favorite activities to their student details when accessible', function () {
+    $this->seed(RoleAndPermissionSeeder::class);
+    $student = User::factory()->create();
+    $student->assignRole('student');
+    $favorite = Activity::factory()->create(['title' => 'Preferita personale']);
+    $unavailable = Activity::factory()->create([
+        'title' => 'Preferita non disponibile',
+        'activity_type' => ActivityType::REMEDIAL,
+    ]);
+    $student->likedActivities()->attach([$favorite->id, $unavailable->id]);
+
+    $this->actingAs($student)->get(route('dashboard'))
+        ->assertSee('href="'.route('student.activities.show', $favorite).'"', false)
+        ->assertSee('Preferita personale')
+        ->assertSee('Preferita non disponibile')
+        ->assertSee('Dettagli non disponibili')
+        ->assertDontSee('href="'.route('student.activities.show', $unavailable).'"', false);
+
+    $this->get(route('student.activities.show', $favorite))
+        ->assertSee('Preferita personale');
+});
+
 it('limits the favorite preview while retaining the total', function () {
     $this->seed(RoleAndPermissionSeeder::class);
     $student = User::factory()->create();
