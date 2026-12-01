@@ -13,6 +13,8 @@ namespace App\Enums;
 
 enum Track: string
 {
+    case ECONOMICO = 'economico';
+    case TECNOLOGICO = 'tecnologico';
     case AFM = 'afm';
     case RIM = 'rim';
     case TURISTICO = 'turistico';
@@ -24,6 +26,8 @@ enum Track: string
     public function label(): string
     {
         return match ($this) {
+            self::ECONOMICO => 'Economico',
+            self::TECNOLOGICO => 'Tecnologico',
             self::AFM => 'AFM',
             self::RIM => 'RIM',
             self::TURISTICO => 'Turistico',

@@ -1,5 +1,7 @@
 <?php
 
+use App\Enums\ActivityType;
+use App\Models\Activity;
 use App\Models\Category;
 use App\Models\Classroom;
 use App\Models\Department;
@@ -55,6 +57,8 @@ new class extends Component
         'department-coordinators' => ['label' => 'Coordinatori di dipartimento', 'model' => Department::class, 'available' => true],
         'students' => ['label' => 'Alunni', 'model' => StudentProfile::class, 'available' => true],
         'assignments' => ['label' => 'Assegnazioni docente-classe-materia', 'model' => TeachingAssignment::class, 'available' => true],
+        'enrichment-activities' => ['label' => 'Corsi di potenziamento', 'model' => Activity::class, 'available' => true, 'activity_type' => ActivityType::ENRICHMENT],
+        'remedial-activities' => ['label' => 'Corsi di rinforzo', 'model' => Activity::class, 'available' => true, 'activity_type' => ActivityType::REMEDIAL],
     ];
 
     public function boot(): void
@@ -141,7 +145,8 @@ new class extends Component
         if ($deleteUsers) {
             Gate::authorize('users.delete');
         }
-        $result = $purger->purge(new $type['model'], $deleteUsers, auth()->id());
+        $conditions = isset($type['activity_type']) ? ['activity_type' => $type['activity_type']->value] : [];
+        $result = $purger->purge(new $type['model'], $deleteUsers, auth()->id(), $conditions);
         $this->showEmptyModal = false;
         $this->tableToEmpty = null;
         $this->deleteTeacherUsers = false;
@@ -184,9 +189,15 @@ new class extends Component
     {
         $types = [];
         foreach (self::TYPES as $key => $type) {
-            $count = $key === 'department-coordinators'
-                ? Department::has('coordinators')->count()
-                : $type['model']::query()->count();
+            if ($key === 'department-coordinators') {
+                $count = Department::has('coordinators')->count();
+            } else {
+                $query = $type['model']::query();
+                if (isset($type['activity_type'])) {
+                    $query->where('activity_type', $type['activity_type']->value);
+                }
+                $count = $query->count();
+            }
             $types[$key] = $type + ['count' => $count];
         }
 
@@ -324,8 +335,11 @@ new class extends Component
                     <flux:text>Importa prima i dipartimenti e i docenti. I codici devono corrispondere ai rispettivi ID interni. Il coordinatore sostituisce quelli esistenti e viene trasferito se già responsabile di un altro dipartimento. Un codice docente vuoto rimuove i coordinatori del dipartimento.</flux:text>
                 @elseif ($type === 'assignments')
                     <flux:text>Importa prima docenti, classi e materie: i codici devono corrispondere ai rispettivi ID interni. Le assegnazioni già presenti restano invariate; quelle non incluse nel file non vengono rimosse.</flux:text>
+                @elseif (in_array($type, ['enrichment-activities', 'remedial-activities'], true))
+                    <flux:text>Importa prima categorie, materie e docenti: i codici devono corrispondere ai rispettivi ID interni. Il tipo corso deve essere {{ $type === 'enrichment-activities' ? 'P per potenziamento' : 'R per rinforzo' }}. Categoria ed esterno riguardano il potenziamento; materia e anno il rinforzo. Cambiando tipo si sostituiscono i dettagli precedenti. I campi facoltativi vuoti cancellano i valori esistenti; aula, massimo iscritti e durata vuoti assumono i valori predefiniti. Esterno accetta SI, NO, true, false, 1 e 0; nel tipo aula E indica esterno e B biblioteca.</flux:text>
+                    <flux:text>Per l'indirizzo sono accettate le abbreviazioni di tre lettere, ad esempio ECO, TUR, INF, GRA, ELE e MEC; ITC corrisponde a economico e ITT a tecnologico.</flux:text>
                 @elseif ($type === 'classrooms')
-                    <flux:text>Per gli edifici, base corrisponde a sede centrale; per il tipo di aula, N corrisponde ad aula. Gli altri valori devono corrispondere a quelli dell'applicazione.</flux:text>
+                    <flux:text>Per gli edifici, base corrisponde a sede centrale; per il tipo di aula, N corrisponde ad aula, E a esterno e B a biblioteca. Gli altri valori devono corrispondere a quelli dell'applicazione.</flux:text>
                 @endif
                 <form wire:submit="checkFile" class="space-y-4">
                     <flux:input type="file" wire:model="file" accept=".csv,text/csv" label="File CSV" />

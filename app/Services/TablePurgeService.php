@@ -10,8 +10,11 @@ use RuntimeException;
 
 class TablePurgeService
 {
-    /** @return array{deleted: int, blocked: int, deleted_users?: int} */
-    public function purge(Model $model, bool $deleteAssociatedUsers = false, ?int $protectedUserId = null): array
+    /**
+     * @param  array<string, string>  $conditions
+     * @return array{deleted: int, blocked: int, deleted_users?: int}
+     */
+    public function purge(Model $model, bool $deleteAssociatedUsers = false, ?int $protectedUserId = null, array $conditions = []): array
     {
         if ($deleteAssociatedUsers && ! $model instanceof TeacherProfile) {
             throw new InvalidArgumentException('Gli account associati possono essere eliminati solo insieme ai profili docenti.');
@@ -26,7 +29,7 @@ class TablePurgeService
             ))
             : [];
 
-        return $connection->transaction(function () use ($model, $connection, $references, $userReferences, $deleteAssociatedUsers, $protectedUserId): array {
+        return $connection->transaction(function () use ($model, $connection, $references, $userReferences, $deleteAssociatedUsers, $protectedUserId, $conditions): array {
             $deleted = 0;
             $blocked = 0;
             $deletedUsers = 0;
@@ -34,6 +37,7 @@ class TablePurgeService
 
             do {
                 $ids = $model->newQuery()
+                    ->where($conditions)
                     ->where($model->getKeyName(), '>', $lastId)
                     ->orderBy($model->getKeyName())
                     ->limit(200)

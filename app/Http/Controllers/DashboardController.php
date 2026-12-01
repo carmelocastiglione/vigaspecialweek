@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers;
 
+use App\Enums\ActivityType;
 use App\Models\Activity;
 use App\Models\Category;
 use App\Models\Classroom;
@@ -41,6 +42,8 @@ class DashboardController extends Controller
                 'Profili docenti' => TeacherProfile::query()->exists(),
                 'Profili studenti' => StudentProfile::query()->exists(),
                 'Assegnazioni docente-classe-materia' => ! $user->can('assignments.view') || TeachingAssignment::query()->exists(),
+                'Attività di potenziamento' => Activity::query()->where('activity_type', ActivityType::ENRICHMENT->value)->exists(),
+                'Attività di rinforzo' => Activity::query()->where('activity_type', ActivityType::REMEDIAL->value)->exists(),
             ])->filter(fn (bool $exists) => ! $exists)->keys();
 
             $data['teachersWithoutProfiles'] = User::role('teacher')->doesntHave('teacherProfile')->count();

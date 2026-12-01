@@ -1,5 +1,8 @@
 <?php
 
+use App\Enums\ActivityType;
+use App\Enums\Track;
+use App\Enums\TrackGroup;
 use App\Models\Activity;
 use App\Models\Category;
 use App\Models\Classroom;
@@ -409,6 +412,34 @@ it('maps classroom values and rejects unknown legacy values', function () {
     $this->assertDatabaseMissing('classrooms', ['internal_id' => 'T_02']);
 });
 
+it('imports classroom type codes for classrooms and both course types', function (string $upper, string $lower, string $expected) {
+    $admin = importAdmin();
+    Livewire::actingAs($admin)->test('pages::imports.index')
+        ->call('selectType', 'classrooms')
+        ->set('file', importCsv("ID_aula;Descrizione;Capienza;Piano;Edificio;Tipo_aula\nT_01;Aula;25;terra;base;$upper\nT_02;Aula;25;terra;base;$lower\n"))
+        ->call('checkFile')->assertSee('2 validi')
+        ->call('import')->assertSee('2 inseriti');
+    $this->assertDatabaseHas('classrooms', ['internal_id' => 'T_01', 'type' => $expected]);
+    $this->assertDatabaseHas('classrooms', ['internal_id' => 'T_02', 'type' => $expected]);
+
+    $header = "ID_Corso;Tipo_corso;Id_cat_corso;Titolo;Descrizione;Destinatari;Esterno;id_materia;anno;indirizzo;prog_rip;id_docente;id_docente2;max_iscritti;tipo_aula;durata_totale;note_pub\n";
+    foreach (['enrichment-activities' => 'P', 'remedial-activities' => 'R'] as $type => $code) {
+        $row = implode(';', [$code, $code, '', 'Corso', '', '', 'NO', '', '', '', '', '', '', '', $upper, '', '']);
+        Livewire::actingAs($admin)->test('pages::imports.index')
+            ->call('selectType', $type)
+            ->set('file', importCsv($header.$row."\n"))
+            ->call('checkFile')->assertSee('1 validi')
+            ->call('import')->assertSee('1 inseriti');
+        $this->assertDatabaseHas('activities', ['internal_id' => $code, 'classroom_type' => $expected]);
+    }
+
+    $activity = Activity::where('internal_id', 'P')->firstOrFail();
+    $this->assertDatabaseHas('enrichment_activities', ['activity_id' => $activity->id, 'external' => false]);
+})->with([
+    ['E', 'e', 'esterno'],
+    ['B', 'b', 'biblioteca'],
+]);
+
 it('imports both the new gym and existing gym buildings', function () {
     $admin = importAdmin();
     $file = importCsv("ID_aula;Descrizione;Capienza;Piano;Edificio;Tipo_aula\n"
@@ -596,6 +627,245 @@ it('imports subjects linked to existing departments', function () {
         ->assertSee('1 inseriti');
 
     $this->assertDatabaseHas('subjects', ['internal_id' => 'MATE', 'department_id' => $department->id]);
+});
+
+it('imports enrichment and reinforcement courses with their references and fields', function () {
+    $admin = importAdmin();
+    $category = Category::factory()->create(['internal_id' => 'CAT']);
+    $subject = Subject::factory()->create(['internal_id' => 'MAT']);
+    $teacher = TeacherProfile::factory()->create(['internal_id' => 'D1']);
+    $secondTeacher = TeacherProfile::factory()->create(['internal_id' => 'D2']);
+    $file = importCsv("ID_Corso;Tipo_corso;Id_cat_corso;Titolo;Descrizione;Destinatari;Esterno;id_materia;anno;indirizzo;prog_rip;id_docente;id_docente2;max_iscritti;tipo_aula;durata_totale;note_pub\n"
+        ."C1;P;CAT;Arte;Descrizione;triennio;1;;;informatica;3;D1;D2;24;L1;4;Nota\n"
+        ."C2;R;;Matematica;Ripasso;biennio;;MAT;2;afm;2;D2;;18;aula;6;Avviso\n");
+
+    $component = Livewire::actingAs($admin)->test('pages::imports.index')
+        ->call('selectType', 'enrichment-activities')
+        ->set('file', $file)
+        ->call('checkFile')
+        ->assertSee('1 validi')
+        ->assertSee('Il tipo di corso non corrisponde all’importazione selezionata.');
+    $this->assertDatabaseMissing('activities', ['internal_id' => 'C1']);
+    $component->call('import')->assertSee('1 inseriti')->assertSee('1 scartati');
+    $this->assertDatabaseMissing('activities', ['internal_id' => 'C2']);
+    $component->call('backToList')->call('selectType', 'remedial-activities')
+        ->set('file', $file)->call('checkFile')
+        ->assertSee('1 validi')
+        ->assertSee('Il tipo di corso non corrisponde all’importazione selezionata.')
+        ->call('import')->assertSee('1 inseriti')->assertSee('1 scartati');
+
+    $enrichment = Activity::where('internal_id', 'C1')->firstOrFail();
+    $reinforcement = Activity::where('internal_id', 'C2')->firstOrFail();
+    $this->assertDatabaseHas('activities', [
+        'id' => $enrichment->id, 'title' => 'Arte', 'description' => 'Descrizione',
+        'activity_type' => 'potenziamento', 'user_id' => $teacher->user_id, 'secondary_user_id' => $secondTeacher->user_id,
+        'track_group' => 'triennio', 'track' => 'informatica', 'repetitions' => 3,
+        'max_students' => 24, 'classroom_type' => 'laboratorio informatica', 'duration' => 4, 'note' => 'Nota',
+    ]);
+    $this->assertDatabaseHas('enrichment_activities', ['activity_id' => $enrichment->id, 'category_id' => $category->id, 'external' => true]);
+    $this->assertDatabaseHas('activities', [
+        'id' => $reinforcement->id, 'activity_type' => 'rinforzo', 'user_id' => $secondTeacher->user_id,
+        'secondary_user_id' => null, 'track_group' => 'biennio', 'track' => 'afm', 'repetitions' => 2,
+        'max_students' => 18, 'classroom_type' => 'aula', 'duration' => 6, 'note' => 'Avviso',
+    ]);
+    $this->assertDatabaseHas('remedial_activities', ['activity_id' => $reinforcement->id, 'subject_id' => $subject->id, 'year' => 2]);
+    expect($reinforcement->activity_type->label())->toBe('Rinforzo');
+});
+
+it('imports SI and NO as boolean external values and rejects unknown values', function () {
+    $admin = importAdmin();
+    $header = "ID_Corso;Tipo_corso;Id_cat_corso;Titolo;Descrizione;Destinatari;Esterno;id_materia;anno;indirizzo;prog_rip;id_docente;id_docente2;max_iscritti;tipo_aula;durata_totale;note_pub\n";
+    $rows = [];
+    foreach (['C1' => 'SI', 'C2' => 'NO', 'C3' => 'si', 'C4' => 'no', 'C5' => '', 'C6' => 'forse'] as $id => $external) {
+        $rows[] = implode(';', [$id, 'P', '', 'Titolo', '', '', $external, ...array_fill(0, 10, '')]);
+    }
+
+    Livewire::actingAs($admin)->test('pages::imports.index')
+        ->call('selectType', 'enrichment-activities')
+        ->set('file', importCsv($header.implode("\n", $rows)."\n"))
+        ->call('checkFile')->assertSee('5 validi')->assertSee('1 con errori')
+        ->call('import')->assertSee('5 inseriti')->assertSee('1 scartati');
+
+    foreach (['C1' => true, 'C2' => false, 'C3' => true, 'C4' => false, 'C5' => null] as $id => $expected) {
+        $activity = Activity::where('internal_id', $id)->firstOrFail();
+        $this->assertDatabaseHas('enrichment_activities', ['activity_id' => $activity->id, 'external' => $expected]);
+    }
+    $this->assertDatabaseMissing('activities', ['internal_id' => 'C6']);
+});
+
+it('imports economico and tecnologico as course tracks, not recipient groups', function (string $type, string $code) {
+    $admin = importAdmin();
+    $header = "ID_Corso;Tipo_corso;Id_cat_corso;Titolo;Descrizione;Destinatari;Esterno;id_materia;anno;indirizzo;prog_rip;id_docente;id_docente2;max_iscritti;tipo_aula;durata_totale;note_pub\n";
+    $rows = [];
+    foreach ([
+        ['C1', 'biennio', 'economico'],
+        ['C2', 'triennio', 'tecnologico'],
+        ['C3', 'economico', ''],
+        ['C4', 'tecnologico', ''],
+    ] as [$id, $group, $track]) {
+        $rows[] = implode(';', [$id, $code, '', 'Corso', '', $group, '', '', '', $track, '', '', '', '', '', '', '']);
+    }
+
+    Livewire::actingAs($admin)->test('pages::imports.index')
+        ->call('selectType', $type)
+        ->set('file', importCsv($header.implode("\n", $rows)."\n"))
+        ->call('checkFile')->assertSee('2 validi')->assertSee('2 con errori')
+        ->call('import')->assertSee('2 inseriti')->assertSee('2 scartati');
+
+    $economic = Activity::where('internal_id', 'C1')->firstOrFail();
+    $technical = Activity::where('internal_id', 'C2')->firstOrFail();
+    expect($economic->track)->toBe(Track::ECONOMICO)
+        ->and($economic->track_group)->toBe(TrackGroup::BIENNIO)
+        ->and($technical->track)->toBe(Track::TECNOLOGICO)
+        ->and($technical->track_group)->toBe(TrackGroup::TRIENNIO);
+    $this->assertDatabaseMissing('activities', ['internal_id' => 'C3']);
+    $this->assertDatabaseMissing('activities', ['internal_id' => 'C4']);
+})->with([
+    ['enrichment-activities', 'P'],
+    ['remedial-activities', 'R'],
+]);
+
+it('maps ITC and ITT course tracks without changing recipient groups', function (string $type, string $code) {
+    $admin = importAdmin();
+    $header = "ID_Corso;Tipo_corso;Id_cat_corso;Titolo;Descrizione;Destinatari;Esterno;id_materia;anno;indirizzo;prog_rip;id_docente;id_docente2;max_iscritti;tipo_aula;durata_totale;note_pub\n";
+    $rows = [];
+    foreach ([['C1', 'biennio', 'ITC'], ['C2', 'triennio', 'itt'], ['C3', '', 'ITX']] as [$id, $group, $track]) {
+        $rows[] = implode(';', [$id, $code, '', 'Corso', '', $group, '', '', '', $track, '', '', '', '', '', '', '']);
+    }
+
+    Livewire::actingAs($admin)->test('pages::imports.index')
+        ->call('selectType', $type)
+        ->set('file', importCsv($header.implode("\n", $rows)."\n"))
+        ->call('checkFile')->assertSee('2 validi')->assertSee('1 con errori')
+        ->call('import')->assertSee('2 inseriti')->assertSee('1 scartati');
+
+    $economic = Activity::where('internal_id', 'C1')->firstOrFail();
+    $technical = Activity::where('internal_id', 'C2')->firstOrFail();
+    expect($economic->track)->toBe(Track::ECONOMICO)
+        ->and($economic->track_group)->toBe(TrackGroup::BIENNIO)
+        ->and($technical->track)->toBe(Track::TECNOLOGICO)
+        ->and($technical->track_group)->toBe(TrackGroup::TRIENNIO);
+    $this->assertDatabaseMissing('activities', ['internal_id' => 'C3']);
+})->with([
+    ['enrichment-activities', 'P'],
+    ['remedial-activities', 'R'],
+]);
+
+it('imports abbreviated tracks in both activity types', function (string $type, string $code) {
+    $admin = importAdmin();
+    $header = "ID_Corso;Tipo_corso;Id_cat_corso;Titolo;Descrizione;Destinatari;Esterno;id_materia;anno;indirizzo;prog_rip;id_docente;id_docente2;max_iscritti;tipo_aula;durata_totale;note_pub\n";
+    $tracks = ['ECO' => Track::ECONOMICO, 'TUR' => Track::TURISTICO, 'inf' => Track::INFORMATICA, 'GRA' => Track::GRAFICA, 'ELE' => Track::ELETTRONICA, 'MEC' => Track::MECCATRONICA];
+    $rows = [];
+    foreach (array_keys($tracks) as $abbreviation) {
+        $rows[] = implode(';', [$abbreviation, $code, '', 'Corso', '', 'biennio', '', '', '', $abbreviation, '', '', '', '', '', '', '']);
+    }
+
+    Livewire::actingAs($admin)->test('pages::imports.index')
+        ->call('selectType', $type)
+        ->set('file', importCsv($header.implode("\n", $rows)."\n"))
+        ->call('checkFile')->assertSee('6 validi')
+        ->call('import')->assertSee('6 inseriti');
+
+    foreach ($tracks as $abbreviation => $track) {
+        $activity = Activity::where('internal_id', $abbreviation)->firstOrFail();
+        expect($activity->track)->toBe($track)
+            ->and($activity->track_group)->toBe(TrackGroup::BIENNIO);
+    }
+})->with([
+    ['enrichment-activities', 'P'],
+    ['remedial-activities', 'R'],
+]);
+
+it('imports economic and technological school class track codes', function () {
+    $admin = importAdmin();
+
+    Livewire::actingAs($admin)->test('pages::imports.index')
+        ->call('selectType', 'school-classes')
+        ->set('file', importCsv("id_classe;indirizzo\n1A;ECO\n1B;TEC\n"))
+        ->call('checkFile')->assertSee('2 validi')
+        ->call('import')->assertSee('2 inseriti');
+
+    expect(SchoolClass::where('internal_id', '1A')->firstOrFail()->track)->toBe(Track::ECONOMICO)
+        ->and(SchoolClass::where('internal_id', '1B')->firstOrFail()->track)->toBe(Track::TECNOLOGICO);
+});
+
+it('updates courses and replaces the subtype when their type changes', function () {
+    $admin = importAdmin();
+    $existing = EnrichmentActivity::factory()->create(['external' => true]);
+    $activity = $existing->activity;
+    $subject = Subject::factory()->create(['internal_id' => 'MAT']);
+    $file = importCsv("ID_Corso;Tipo_corso;Id_cat_corso;Titolo;Descrizione;Destinatari;Esterno;id_materia;anno;indirizzo;prog_rip;id_docente;id_docente2;max_iscritti;tipo_aula;durata_totale;note_pub\n"
+        ."{$activity->internal_id};R;;Ripasso;;;;MAT;3;;;;;;;;\n");
+
+    Livewire::actingAs($admin)->test('pages::imports.index')
+        ->call('selectType', 'remedial-activities')->set('file', $file)->call('checkFile')
+        ->assertSee('1 validi')->call('import')->assertSee('1 aggiornati');
+
+    $this->assertDatabaseHas('activities', ['id' => $activity->id, 'title' => 'Ripasso', 'activity_type' => 'rinforzo', 'description' => null, 'max_students' => 20, 'duration' => 2, 'classroom_type' => 'aula']);
+    $this->assertDatabaseMissing('enrichment_activities', ['id' => $existing->id]);
+    $this->assertDatabaseHas('remedial_activities', ['activity_id' => $activity->id, 'subject_id' => $subject->id, 'year' => 3]);
+
+    $category = Category::factory()->create(['internal_id' => 'CAT']);
+    $file = importCsv("ID_Corso;Tipo_corso;Id_cat_corso;Titolo;Descrizione;Destinatari;Esterno;id_materia;anno;indirizzo;prog_rip;id_docente;id_docente2;max_iscritti;tipo_aula;durata_totale;note_pub\n"
+        ."{$activity->internal_id};P;CAT;Arte;;;false;;;;;;;;;;\n");
+    Livewire::actingAs($admin)->test('pages::imports.index')
+        ->call('selectType', 'enrichment-activities')->set('file', $file)->call('checkFile')
+        ->assertSee('1 validi')->call('import')->assertSee('1 aggiornati');
+    $this->assertDatabaseMissing('remedial_activities', ['activity_id' => $activity->id]);
+    $this->assertDatabaseHas('enrichment_activities', ['activity_id' => $activity->id, 'category_id' => $category->id, 'external' => false]);
+});
+
+it('rejects invalid course values and rechecks references at confirmation', function () {
+    $admin = importAdmin();
+    $category = Category::factory()->create(['internal_id' => 'CAT']);
+    $file = importCsv("ID_Corso;Tipo_corso;Id_cat_corso;Titolo;Descrizione;Destinatari;Esterno;id_materia;anno;indirizzo;prog_rip;id_docente;id_docente2;max_iscritti;tipo_aula;durata_totale;note_pub\n"
+        ."C1;P;CAT;Arte;;;;; ;;;;;;;;\n"
+        ."C2;X;;Errore;;;;;;;;;;;;;\n"
+        ."C3;R;;Errore;;;;MISSING;;;;;;;;;\n"
+        ."C4;P;;Errore;;sconosciuto;;;;;;;;;;;\n"
+        ."C5;P;;Errore;;;;;;;;D999;;;;;\n");
+
+    $component = Livewire::actingAs($admin)->test('pages::imports.index')
+        ->call('selectType', 'enrichment-activities')->set('file', $file)->call('checkFile')
+        ->assertSee('1 validi')->assertSee('4 con errori')
+        ->assertDontSee('Numero di colonne non valido.')
+        ->assertSee('Il docente indicato non esiste.')
+        ->assertSee('Il tipo di corso non corrisponde all’importazione selezionata.');
+
+    Livewire::actingAs($admin)->test('pages::imports.index')
+        ->call('selectType', 'remedial-activities')->set('file', $file)->call('checkFile')
+        ->assertSee('La materia indicata non esiste.');
+
+    $category->delete();
+    $component->call('import')->assertSee('Nessun record importato')->assertSee('5 scartati');
+    $this->assertDatabaseCount('activities', 0);
+});
+
+it('counts and empties each course type independently', function () {
+    $admin = importAdmin();
+    $enrichment = Activity::factory()->create(['activity_type' => ActivityType::ENRICHMENT]);
+    $linkedEnrichment = EnrichmentActivity::factory()->create();
+    $reinforcement = Activity::factory()->count(2)->create(['activity_type' => ActivityType::REMEDIAL]);
+
+    $component = Livewire::actingAs($admin)->test('pages::imports.index')
+        ->assertViewHas('types', fn (array $types) => $types['enrichment-activities']['count'] === 2 && $types['remedial-activities']['count'] === 2)
+        ->call('confirmEmpty', 'enrichment-activities')
+        ->call('emptyTable')
+        ->assertDispatched('toast-show', fn ($event, $params) => $params['slots']['text'] === 'Corsi di potenziamento: 1 record eliminati; 1 non eliminabili perché collegati ad altri dati.');
+
+    $this->assertModelMissing($enrichment);
+    $this->assertModelExists($linkedEnrichment->activity);
+    foreach ($reinforcement as $activity) {
+        $this->assertModelExists($activity);
+    }
+
+    $component->call('confirmEmpty', 'remedial-activities')
+        ->call('emptyTable')
+        ->assertDispatched('toast-show', fn ($event, $params) => $params['slots']['text'] === 'Corsi di rinforzo: 2 record eliminati; 0 non eliminabili perché collegati ad altri dati.');
+    $this->assertModelExists($linkedEnrichment->activity);
+    foreach ($reinforcement as $activity) {
+        $this->assertModelMissing($activity);
+    }
 });
 
 it('imports school class codes and links existing classes without an internal id', function () {

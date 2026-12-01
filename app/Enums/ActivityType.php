@@ -5,13 +5,13 @@ namespace App\Enums;
 enum ActivityType: string
 {
     case ENRICHMENT = 'potenziamento';
-    case REMEDIAL = 'recupero';
+    case REMEDIAL = 'rinforzo';
 
     public function label(): string
     {
         return match ($this) {
             self::ENRICHMENT => 'Potenziamento',
-            self::REMEDIAL => 'Recupero',
+            self::REMEDIAL => 'Rinforzo',
         };
     }
 

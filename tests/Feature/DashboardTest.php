@@ -1,5 +1,6 @@
 <?php
 
+use App\Enums\ActivityType;
 use App\Models\Activity;
 use App\Models\Deadline;
 use App\Models\Department;
@@ -99,6 +100,33 @@ it('lists empty teaching assignments among empty archives', function () {
     $this->actingAs($admin->fresh())->get(route('dashboard'))
         ->assertViewHas('missingTables', fn ($tables) => ! $tables->contains('Assegnazioni docente-classe-materia'));
 });
+
+it('lists empty activity archives independently', function (ActivityType $firstType, string $firstLabel, ActivityType $secondType, string $secondLabel) {
+    $this->seed(RoleAndPermissionSeeder::class);
+    $admin = User::factory()->create();
+    $admin->assignRole('admin');
+
+    $this->actingAs($admin)->get(route('dashboard'))
+        ->assertSee($firstLabel)->assertSee($secondLabel)
+        ->assertViewHas('missingTables', fn ($tables) => $tables->contains($firstLabel) && $tables->contains($secondLabel));
+
+    Activity::factory()->create(['activity_type' => $firstType]);
+    $this->actingAs($admin)->get(route('dashboard'))
+        ->assertViewHas('missingTables', fn ($tables) => ! $tables->contains($firstLabel) && $tables->contains($secondLabel));
+
+    Activity::factory()->create(['activity_type' => $secondType]);
+    $this->actingAs($admin)->get(route('dashboard'))
+        ->assertViewHas('missingTables', fn ($tables) => ! $tables->contains($firstLabel) && ! $tables->contains($secondLabel));
+
+    $student = User::factory()->create();
+    $student->assignRole('student');
+    $this->actingAs($student)->get(route('dashboard'))
+        ->assertDontSee('Archivi ancora vuoti')
+        ->assertViewMissing('missingTables');
+})->with([
+    [ActivityType::ENRICHMENT, 'Attività di potenziamento', ActivityType::REMEDIAL, 'Attività di rinforzo'],
+    [ActivityType::REMEDIAL, 'Attività di rinforzo', ActivityType::ENRICHMENT, 'Attività di potenziamento'],
+]);
 
 it('counts student profiles without a class only for administrators', function () {
     $this->seed(RoleAndPermissionSeeder::class);

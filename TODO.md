@@ -1,5 +1,6 @@
 # TODO
 
+- Sistemare aggiunta, modifica ed eliminazione attività di recupero e rinforzo
 - Mettere nelle aule la sigla come descrizione (es: T_02)
 - Modifica del codice interno nella pagina degli studenti
 - Togliere nella pagina degli studenti, alla creazione o alla modifica, il campo classe come obbligatorio

@@ -2,12 +2,15 @@
 
 namespace App\Services;
 
+use App\Enums\ActivityType;
 use App\Enums\ClassroomBuilding;
 use App\Enums\ClassroomFloor;
 use App\Enums\ClassroomType;
 use App\Enums\TeacherContract;
 use App\Enums\TeacherJob;
 use App\Enums\Track;
+use App\Enums\TrackGroup;
+use App\Models\Activity;
 use App\Models\Category;
 use App\Models\Classroom;
 use App\Models\Department;
@@ -30,6 +33,8 @@ use Spatie\Permission\PermissionRegistrar;
 
 class CsvImportService
 {
+    private const ACTIVITY_HEADERS = ['id_corso', 'tipo_corso', 'id_cat_corso', 'titolo', 'descrizione', 'destinatari', 'esterno', 'id_materia', 'anno', 'indirizzo', 'prog_rip', 'id_docente', 'id_docente2', 'max_iscritti', 'tipo_aula', 'durata_totale', 'note_pub'];
+
     private const DEFINITIONS = [
         'categories' => [
             'model' => Category::class,
@@ -66,6 +71,16 @@ class CsvImportService
         'assignments' => [
             'model' => TeachingAssignment::class,
             'headers' => ['id_docente', 'id_classe', 'id_materia'],
+        ],
+        'enrichment-activities' => [
+            'model' => Activity::class,
+            'headers' => self::ACTIVITY_HEADERS,
+            'activity_type' => ActivityType::ENRICHMENT,
+        ],
+        'remedial-activities' => [
+            'model' => Activity::class,
+            'headers' => self::ACTIVITY_HEADERS,
+            'activity_type' => ActivityType::REMEDIAL,
         ],
     ];
 
@@ -114,6 +129,11 @@ class CsvImportService
                 $schoolClassIds = in_array($type, ['teachers', 'students', 'assignments'], true) ? SchoolClass::query()->whereNotNull('internal_id')->pluck('id', 'internal_id')->all() : [];
                 $teacherIds = in_array($type, ['department-coordinators', 'assignments'], true) ? TeacherProfile::query()->whereNotNull('internal_id')->pluck('id', 'internal_id')->all() : [];
                 $subjectIds = $type === 'assignments' ? Subject::query()->whereNotNull('internal_id')->pluck('id', 'internal_id')->all() : [];
+                $activityLookups = isset($definition['activity_type']) ? [
+                    'categories' => Category::query()->whereNotNull('internal_id')->pluck('id', 'internal_id')->all(),
+                    'subjects' => Subject::query()->whereNotNull('internal_id')->pluck('id', 'internal_id')->all(),
+                    'teachers' => TeacherProfile::query()->whereNotNull('internal_id')->pluck('user_id', 'internal_id')->all(),
+                ] : [];
                 $assignmentBatch = [];
                 $studentLookups = $type === 'students'
                     ? $this->loadStudentLookups($handle, count($definition['headers']))
@@ -161,7 +181,9 @@ class CsvImportService
                         }
                         $seenEmails[$email] = true;
                     }
-                    [$data, $messages] = $this->validateRow($type, $row, $departmentIds, $schoolClassIds, $teacherIds, $subjectIds);
+                    [$data, $messages] = isset($definition['activity_type'])
+                        ? $this->validateActivityRow($row, $activityLookups, $definition['activity_type'])
+                        : $this->validateRow($type, $row, $departmentIds, $schoolClassIds, $teacherIds, $subjectIds);
                     if ($messages !== []) {
                         $result['errors'][$record] = implode(' ', $messages);
 
@@ -273,6 +295,16 @@ class CsvImportService
                                 $this->saveAssignmentBatch($assignmentBatch, $result);
                                 $assignmentBatch = [];
                             }
+                        } elseif (isset($definition['activity_type'])) {
+                            $activity = Activity::query()->updateOrCreate(['internal_id' => $id], $data['activity']);
+                            if ($activity->activity_type === ActivityType::ENRICHMENT) {
+                                $activity->remedialActivity()->delete();
+                                $activity->enrichmentActivity()->updateOrCreate([], $data['details']);
+                            } else {
+                                $activity->enrichmentActivity()->delete();
+                                $activity->remedialActivity()->updateOrCreate([], $data['details']);
+                            }
+                            $result[$activity->wasRecentlyCreated ? 'inserted' : 'updated']++;
                         } elseif ($type === 'departments') {
                             $model = Department::query()->updateOrCreate(['internal_id' => $id], $data);
                             $result[$model->wasRecentlyCreated ? 'inserted' : 'updated']++;
@@ -716,10 +748,7 @@ class CsvImportService
         }
 
         if ($type === 'school-classes') {
-            $tracks = [];
-            foreach (Track::cases() as $track) {
-                $tracks[strtoupper(substr($track->value, 0, 3))] = $track->value;
-            }
+            $tracks = $this->trackCodes();
 
             $validator = Validator::make($row, [
                 'id_classe' => ['required', 'regex:/^[1-5][A-Z]$/'],
@@ -754,17 +783,7 @@ class CsvImportService
                 }
             }
             $row['edificio'] = $row['edificio'] === 'base' ? ClassroomBuilding::SEDE_CENTRALE->value : $row['edificio'];
-            $row['tipo_aula'] = match ($row['tipo_aula']) {
-                'N' => ClassroomType::AULA->value,
-                'A' => ClassroomType::ALTRO->value,
-                'l1', 'L1' => ClassroomType::LAB_INFORMATICA->value,
-                'l2', 'L2' => ClassroomType::LAB_SCIENZE->value,
-                'M' => ClassroomType::AULA_MAGNA->value,
-                'p1', 'P1' => ClassroomType::PALESTRA_NUOVA->value,
-                'p2', 'P2', 'palestra' => ClassroomType::PALESTRA_VECCHIA->value,
-                'p3', 'P3' => ClassroomType::PALESTRINA->value,
-                default => $row['tipo_aula'],
-            };
+            $row['tipo_aula'] = $this->classroomType($row['tipo_aula']);
             $rules += [
                 'capienza' => ['required', 'integer', 'min:1', 'max:2147483647'],
                 'piano' => ['required', Rule::enum(ClassroomFloor::class)],
@@ -796,6 +815,117 @@ class CsvImportService
         }
 
         return [$data, []];
+    }
+
+    /**
+     * @param  array<string, string>  $row
+     * @param  array<string, array<int|string, int>>  $lookups
+     * @return array{array<string, mixed>, array<int, string>}
+     */
+    private function validateActivityRow(array $row, array $lookups, ActivityType $expectedType): array
+    {
+        $row['tipo_corso'] = strtoupper($row['tipo_corso']);
+        $row['destinatari'] = mb_strtolower($row['destinatari']);
+        $row['indirizzo'] = mb_strtolower($row['indirizzo']);
+        $row['indirizzo'] = match ($row['indirizzo']) {
+            'itc' => Track::ECONOMICO->value,
+            'itt' => Track::TECNOLOGICO->value,
+            default => $this->trackCodes()[strtoupper($row['indirizzo'])] ?? $row['indirizzo'],
+        };
+        $row['esterno'] = mb_strtolower($row['esterno']);
+        $row['tipo_aula'] = $this->classroomType($row['tipo_aula']);
+
+        $validator = Validator::make($row, [
+            'id_corso' => ['required', 'string', 'max:255'],
+            'tipo_corso' => ['required', Rule::in(['P', 'R'])],
+            'titolo' => ['required', 'string', 'max:255'],
+            'descrizione' => ['nullable', 'string'],
+            'destinatari' => ['nullable', Rule::enum(TrackGroup::class)],
+            'esterno' => ['nullable', Rule::in(['si', 'no', 'true', 'false', '1', '0'])],
+            'anno' => ['nullable', 'integer', 'min:0', 'max:255'],
+            'indirizzo' => ['nullable', Rule::enum(Track::class)],
+            'prog_rip' => ['nullable', 'integer', 'min:0', 'max:255'],
+            'max_iscritti' => ['nullable', 'integer', 'min:0', 'max:2147483647'],
+            'tipo_aula' => ['nullable', Rule::enum(ClassroomType::class)],
+            'durata_totale' => ['nullable', 'integer', 'min:0', 'max:255'],
+            'note_pub' => ['nullable', 'string'],
+        ]);
+        if ($validator->fails()) {
+            return [[], $validator->errors()->all()];
+        }
+
+        $type = $row['tipo_corso'] === 'P' ? ActivityType::ENRICHMENT : ActivityType::REMEDIAL;
+        if ($type !== $expectedType) {
+            return [[], ['Il tipo di corso non corrisponde all’importazione selezionata.']];
+        }
+
+        $references = [
+            'id_docente' => ['teachers', 'Il docente indicato non esiste.'],
+            'id_docente2' => ['teachers', 'Il secondo docente indicato non esiste.'],
+        ];
+        if ($row['tipo_corso'] === 'P') {
+            $references['id_cat_corso'] = ['categories', 'La categoria indicata non esiste.'];
+        } else {
+            $references['id_materia'] = ['subjects', 'La materia indicata non esiste.'];
+        }
+        foreach ($references as $column => [$lookup, $message]) {
+            if ($row[$column] !== '' && ! isset($lookups[$lookup][$row[$column]])) {
+                return [[], [$message]];
+            }
+        }
+
+        return [[
+            'description' => $row['titolo'],
+            'activity' => [
+                'title' => $row['titolo'],
+                'description' => $row['descrizione'] !== '' ? $row['descrizione'] : null,
+                'user_id' => $row['id_docente'] !== '' ? $lookups['teachers'][$row['id_docente']] : null,
+                'secondary_user_id' => $row['id_docente2'] !== '' ? $lookups['teachers'][$row['id_docente2']] : null,
+                'activity_type' => $type,
+                'classroom_type' => $row['tipo_aula'] !== '' ? $row['tipo_aula'] : ClassroomType::AULA->value,
+                'max_students' => $row['max_iscritti'] !== '' ? (int) $row['max_iscritti'] : 20,
+                'duration' => $row['durata_totale'] !== '' ? (int) $row['durata_totale'] : 2,
+                'repetitions' => $row['prog_rip'] !== '' ? (int) $row['prog_rip'] : null,
+                'track' => $row['indirizzo'] !== '' ? $row['indirizzo'] : null,
+                'track_group' => $row['destinatari'] !== '' ? $row['destinatari'] : null,
+                'note' => $row['note_pub'] !== '' ? $row['note_pub'] : null,
+            ],
+            'details' => $type === ActivityType::ENRICHMENT ? [
+                'category_id' => $row['id_cat_corso'] !== '' ? $lookups['categories'][$row['id_cat_corso']] : null,
+                'external' => $row['esterno'] === '' ? null : in_array($row['esterno'], ['si', 'true', '1'], true),
+            ] : [
+                'subject_id' => $row['id_materia'] !== '' ? $lookups['subjects'][$row['id_materia']] : null,
+                'year' => $row['anno'] !== '' ? (int) $row['anno'] : null,
+            ],
+        ], []];
+    }
+
+    /** @return array<string, string> */
+    private function trackCodes(): array
+    {
+        $tracks = [];
+        foreach (Track::cases() as $track) {
+            $tracks[strtoupper(substr($track->value, 0, 3))] = $track->value;
+        }
+
+        return $tracks;
+    }
+
+    private function classroomType(string $value): string
+    {
+        return match ($value) {
+            'N' => ClassroomType::AULA->value,
+            'A' => ClassroomType::ALTRO->value,
+            'E', 'e' => ClassroomType::ESTERNO->value,
+            'B', 'b' => ClassroomType::BIBLIOTECA->value,
+            'l1', 'L1' => ClassroomType::LAB_INFORMATICA->value,
+            'l2', 'L2' => ClassroomType::LAB_SCIENZE->value,
+            'M' => ClassroomType::AULA_MAGNA->value,
+            'p1', 'P1' => ClassroomType::PALESTRA_NUOVA->value,
+            'p2', 'P2', 'palestra' => ClassroomType::PALESTRA_VECCHIA->value,
+            'p3', 'P3' => ClassroomType::PALESTRINA->value,
+            default => $value,
+        };
     }
 
     /**

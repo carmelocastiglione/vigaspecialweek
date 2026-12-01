@@ -1,5 +1,8 @@
 # Changelog
 
+2026-12-01:
+- Aggiunto importazione CSV per le attività di rinforzo e potenziamento
+
 2026-11-30:
 - Gli studenti vedono solamente le attività di potenziamento a cui mettere like.
 - Sistemazione importazione CSV: 

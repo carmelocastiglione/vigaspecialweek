@@ -6,8 +6,6 @@ enum TrackGroup: string
 {
     case BIENNIO = 'biennio';
     case TRIENNIO = 'triennio';
-    case ECONOMICO = 'economico';
-    case TECNOLOGICO = 'tecnologico';
     case TUTTI = 'tutti';
 
     public function label(): string
@@ -15,8 +13,6 @@ enum TrackGroup: string
         return match ($this) {
             self::BIENNIO => 'Biennio',
             self::TRIENNIO => 'Triennio',
-            self::ECONOMICO => 'Economico',
-            self::TECNOLOGICO => 'Tecnologico',
             self::TUTTI => 'Tutti',
         };
     }
