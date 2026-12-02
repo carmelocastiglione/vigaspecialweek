@@ -1,8 +1,9 @@
 <?php
 
+use App\Enums\ActivityType;
 use App\Models\Activity;
 use Flux\Flux;
-use Livewire\Attributes\Title;
+use Livewire\Attributes\Locked;
 use Livewire\Component;
 use Livewire\WithPagination;
 
@@ -10,8 +11,10 @@ new class extends Component
 {
     use WithPagination;
 
-    #[Title('Gestione Attività')]
     public string $search = '';
+
+    #[Locked]
+    public ActivityType $activityType;
 
     public string $sortField = 'created_at';
 
@@ -20,6 +23,12 @@ new class extends Component
     public bool $showDeleteModal = false;
 
     public ?Activity $activityToDelete = null;
+
+    public function mount(ActivityType $activityType): void
+    {
+        $this->authorize('viewAny', Activity::class);
+        $this->activityType = $activityType;
+    }
 
     public function updatedSearch(): void
     {
@@ -39,6 +48,7 @@ new class extends Component
     public function confirmDelete(Activity $activity): void
     {
         $this->authorize('delete', $activity);
+        abort_unless($activity->activity_type === $this->activityType, 404);
         $this->activityToDelete = $activity;
         $this->showDeleteModal = true;
     }
@@ -50,6 +60,7 @@ new class extends Component
         }
 
         $this->authorize('delete', $this->activityToDelete);
+        abort_unless($this->activityToDelete->fresh()?->activity_type === $this->activityType, 404);
 
         $this->activityToDelete->delete();
         $this->activityToDelete = null;
@@ -66,14 +77,18 @@ new class extends Component
         $this->authorize('viewAny', Activity::class);
 
         $activities = Activity::query()
+            ->with('user')
+            ->where('activity_type', $this->activityType->value)
             ->when($this->search, function ($query) {
-                $query->where('title', 'ilike', "%{$this->search}%");
+                $query->whereLike('title', "%{$this->search}%");
             })
             ->orderBy($this->sortField, $this->sortDirection)
             ->paginate(15);
 
         return [
             'activities' => $activities,
+            'routePrefix' => $this->activityType === ActivityType::REMEDIAL ? 'remedial-activities' : 'enrichment-activities',
+            'pluralLabel' => $this->activityType === ActivityType::REMEDIAL ? 'Rinforzi' : 'Potenziamenti',
         ];
     }
 };
@@ -85,10 +100,10 @@ new class extends Component
 
     <!-- Header --> 
     <x-page-header 
-        title="Attività"
-        description="Gestisci le attività"
-        createRoute="activities.create"
-        createLabel="Nuova Attività"
+        :title="$pluralLabel"
+        :description="'Gestisci i '.mb_strtolower($pluralLabel)"
+        :createRoute="$routePrefix.'.create'"
+        :createLabel="'Nuovo '.$activityType->label()"
     />
 
     <!-- Barra di Ricerca -->
@@ -111,13 +126,13 @@ new class extends Component
                 <flux:table.columns>
                     <flux:table.column sortable :sorted="$sortField === 'title'" :direction="$sortDirection" wire:click="sortBy('title')">Titolo</flux:table.column>
                     <flux:table.column sortable :sorted="$sortField === 'internal_id'" :direction="$sortDirection" wire:click="sortBy('internal_id')">ID Interno</flux:table.column>
-                    <flux:table.column sortable :sorted="$sortField === 'activity_type'" :direction="$sortDirection" wire:click="sortBy('activity_type')">Tipo</flux:table.column>
+                    <flux:table.column>Docente</flux:table.column>
                     <flux:table.column sortable :sorted="$sortField === 'created_at'" :direction="$sortDirection" wire:click="sortBy('created_at')">Data Creazione</flux:table.column>
                     <flux:table.column>Azioni</flux:table.column>
                 </flux:table.columns>
 
                 @foreach ($activities as $activity)
-                    <flux:table.row>
+                    <flux:table.row wire:key="activity-{{ $activity->id }}">
                         <flux:table.cell class="font-semibold">
                             {{ $activity->title }}
                         </flux:table.cell>
@@ -125,7 +140,11 @@ new class extends Component
                             {{ $activity->internal_id }}
                         </flux:table.cell>
                         <flux:table.cell>
-                            {{ $activity->activity_type->label() }}
+                            @if ($activity->user)
+                                {{ $activity->user->name }} {{ $activity->user->surname }}
+                            @else
+                                Non assegnato
+                            @endif
                         </flux:table.cell>
                         <flux:table.cell>
                             {{ $activity->created_at->format('d/m/Y H:i') }}
@@ -134,7 +153,7 @@ new class extends Component
                             <flux:dropdown position="bottom" align="end">
                                 <flux:button variant="ghost" size="sm" icon="ellipsis-horizontal"></flux:button>
                                 <flux:navmenu>
-                                    <flux:navmenu.item href="{{ route('activities.edit', $activity) }}" icon="pencil-square">Modifica</flux:navmenu.item>
+                                    <flux:navmenu.item href="{{ route($routePrefix.'.edit', $activity) }}" icon="pencil-square">Modifica</flux:navmenu.item>
                                     <flux:navmenu.item wire:click="confirmDelete({{ $activity->id }})" href="#" icon="trash" variant="danger">Elimina</flux:navmenu.item>
                                 </flux:navmenu>
                             </flux:dropdown>

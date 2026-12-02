@@ -60,8 +60,11 @@
                             </flux:sidebar.item>
                         @endcan
                     @endrole
-                    <flux:sidebar.item :href="route('activities.index')" :current="request()->routeIs('activities.*')" wire:navigate>
-                        Attività
+                    <flux:sidebar.item :href="route('remedial-activities.index')" :current="request()->routeIs('remedial-activities.*')" wire:navigate>
+                        Rinforzi
+                    </flux:sidebar.item>
+                    <flux:sidebar.item :href="route('enrichment-activities.index')" :current="request()->routeIs('enrichment-activities.*')" wire:navigate>
+                        Potenziamenti
                     </flux:sidebar.item>
                     @role('admin')
                     <flux:sidebar.item :href="route('admin.likes')" :current="request()->routeIs('admin.likes')" wire:navigate>

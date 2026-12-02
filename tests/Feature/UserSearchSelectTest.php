@@ -1,6 +1,9 @@
 <?php
 
+use App\Models\TeacherProfile;
 use App\Models\User;
+use Database\Seeders\RoleAndPermissionSeeder;
+use Illuminate\Database\Eloquent\ModelNotFoundException;
 use Livewire\Livewire;
 
 it('lists users and filters them by name or surname', function () {
@@ -32,3 +35,44 @@ it('clears the selection when the text is edited', function () {
         ->set('term', 'x')
         ->assertSet('value', null);
 });
+
+it('lists and selects only users with a teacher role or profile when restricted to teachers', function () {
+    $this->seed(RoleAndPermissionSeeder::class);
+    $teacher = User::factory()->create(['name' => 'Mario', 'surname' => 'Rossi']);
+    $teacher->assignRole('teacher');
+    $profile = TeacherProfile::factory()->create();
+    $student = User::factory()->create(['name' => 'Luca', 'surname' => 'Bianchi']);
+    $student->assignRole('student');
+
+    $component = Livewire::test('user-search-select', ['teachersOnly' => true])
+        ->assertSee($teacher->email)
+        ->assertSee($profile->user->email)
+        ->assertDontSee($student->email)
+        ->set('term', 'ross')
+        ->assertSee($teacher->email)
+        ->assertDontSee($student->email)
+        ->call('select', $teacher->id)
+        ->assertSet('value', $teacher->id);
+
+    expect(fn () => $component->call('select', $student->id))->toThrow(ModelNotFoundException::class);
+});
+
+it('finds teachers by name, surname or full name regardless of case', function (string $term) {
+    $this->seed(RoleAndPermissionSeeder::class);
+    $teacher = User::factory()->create(['name' => 'Mario', 'surname' => 'Rossi']);
+    $teacher->assignRole('teacher');
+    $other = User::factory()->create(['name' => 'Luca', 'surname' => 'Bianchi']);
+    $other->assignRole('teacher');
+    $student = User::factory()->create(['name' => 'Mario', 'surname' => 'Rossi']);
+    $student->assignRole('student');
+
+    Livewire::test('user-search-select', ['teachersOnly' => true])
+        ->set('term', $term)
+        ->assertSee($teacher->email)
+        ->assertDontSee($other->email)
+        ->assertDontSee($student->email);
+})->with([
+    'name' => ['mArIo'],
+    'surname' => ['ROSSI'],
+    'full name' => ['mARIO rOSSI'],
+]);

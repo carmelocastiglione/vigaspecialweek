@@ -1,7 +1,9 @@
 <?php
 
+use App\Enums\ActivityType;
 use App\Http\Controllers\Auth\SocialAuthController;
 use App\Http\Controllers\DashboardController;
+use App\Models\Activity;
 use Illuminate\Support\Facades\Route;
 
 Route::view('/', 'home')->name('home');
@@ -59,9 +61,19 @@ Route::middleware(['auth', 'verified', 'role:admin'])->prefix('admin')->group(fu
     Route::livewire('/school-classes/{schoolClass}/manage', 'pages::school-classes.manage')->name('school-classes.manage');
     Route::livewire('/school-classes/{schoolClass}/edit', 'pages::school-classes.edit')->name('school-classes.edit');
     // Gestione Attività
-    Route::livewire('/activities', 'pages::activities.index')->name('activities.index');
-    Route::livewire('/activities/create', 'pages::activities.create')->name('activities.create');
-    Route::livewire('/activities/{activity}/edit', 'pages::activities.edit')->name('activities.edit');
+    foreach (['remedial-activities' => ActivityType::REMEDIAL, 'enrichment-activities' => ActivityType::ENRICHMENT] as $prefix => $type) {
+        Route::livewire("/{$prefix}", 'pages::activities.index')->defaults('activityType', $type->value)->name("{$prefix}.index");
+        Route::livewire("/{$prefix}/create", 'pages::activities.create')->defaults('activityType', $type->value)->name("{$prefix}.create");
+        Route::livewire("/{$prefix}/{activity}/edit", 'pages::activities.edit')->defaults('activityType', $type->value)->name("{$prefix}.edit");
+    }
+
+    Route::redirect('/activities', '/admin/enrichment-activities')->name('activities.index');
+    Route::redirect('/activities/create', '/admin/enrichment-activities/create')->name('activities.create');
+    Route::get('/activities/{activity}/edit', function (Activity $activity) {
+        $prefix = $activity->activity_type === ActivityType::REMEDIAL ? 'remedial-activities' : 'enrichment-activities';
+
+        return redirect()->route("{$prefix}.edit", $activity);
+    })->name('activities.edit');
     Route::livewire('/likes', 'pages::likes.index')->name('admin.likes');
     Route::livewire('/recovery-recommendations', 'pages::recovery-recommendations.index')->name('admin.recovery-recommendations');
     Route::livewire('/recovery-recommendations/{assignment}', 'pages::recovery-recommendations.show')->whereNumber('assignment')->name('admin.recovery-recommendations.show');
