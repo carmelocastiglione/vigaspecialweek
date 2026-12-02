@@ -1,18 +1,28 @@
 <?php
 
 use App\Models\TeachingAssignment;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Support\Facades\Auth;
 use Livewire\Component;
 
 new class extends Component
 {
+    public string $search = '';
+
     public function with(): array
     {
         abort_unless(Auth::user()?->hasRole('admin'), 403);
 
+        $search = mb_strtolower(trim($this->search));
+
         $assignments = TeachingAssignment::query()
             ->with(['teacherProfile.user', 'schoolClass', 'subject'])
             ->withCount('recommendedStudents')
+            ->when($search !== '', fn (Builder $query) => $query->whereHas('teacherProfile.user', fn (Builder $query) => $query->where(function (Builder $query) use ($search) {
+                $query->whereRaw('LOWER(name) LIKE ?', ["%{$search}%"])
+                    ->orWhereRaw('LOWER(surname) LIKE ?', ["%{$search}%"])
+                    ->orWhereRaw('LOWER(email) LIKE ?', ["%{$search}%"]);
+            })))
             ->get()
             ->filter(fn (TeachingAssignment $assignment) => $assignment->teacherProfile?->user !== null)
             ->sortBy([
@@ -35,6 +45,10 @@ new class extends Component
         <flux:heading size="xl" level="1">Segnalazioni rinforzo</flux:heading>
         <flux:subheading size="lg">Totale segnalazioni: {{ $totalCount }}</flux:subheading>
     </div>
+
+    <flux:card>
+        <flux:input wire:model.live.debounce.300ms="search" label="Cerca docente" placeholder="Nome, cognome o email..." icon="magnifying-glass" />
+    </flux:card>
 
     <flux:card>
         @if ($assignments->isNotEmpty())
