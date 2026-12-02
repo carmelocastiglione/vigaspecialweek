@@ -36,7 +36,7 @@ Route::middleware(['auth', 'verified', 'role:admin'])->prefix('admin')->group(fu
     Route::livewire('/settings', 'pages::settings.admin.index')->name('settings.admin.index');
     // Gestione Utenti
     Route::livewire('/users', 'pages::users.index')->name('users.index');
-    Route::livewire('/users/create', 'pages::users.create')->name('users.create');
+    Route::livewire('/users/create/{type?}', 'pages::users.create')->name('users.create');
     Route::livewire('/users/{user}/edit', 'pages::users.edit')->name('users.edit');
     Route::livewire('/assignments', 'pages::assignments.index')->name('assignments.index');
     // Gestione Dipartimenti
@@ -60,7 +60,7 @@ Route::middleware(['auth', 'verified', 'role:admin'])->prefix('admin')->group(fu
     Route::livewire('/school-classes/create', 'pages::school-classes.create')->name('school-classes.create');
     Route::livewire('/school-classes/{schoolClass}/manage', 'pages::school-classes.manage')->name('school-classes.manage');
     Route::livewire('/school-classes/{schoolClass}/edit', 'pages::school-classes.edit')->name('school-classes.edit');
-    // Gestione Attività
+    // Gestione AttivitÃ 
     foreach (['remedial-activities' => ActivityType::REMEDIAL, 'enrichment-activities' => ActivityType::ENRICHMENT] as $prefix => $type) {
         Route::livewire("/{$prefix}", 'pages::activities.index')->defaults('activityType', $type->value)->name("{$prefix}.index");
         Route::livewire("/{$prefix}/create", 'pages::activities.create')->defaults('activityType', $type->value)->name("{$prefix}.create");

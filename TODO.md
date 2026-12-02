@@ -2,11 +2,9 @@
 
 ## Alta priorità (funzionalità critiche)
 - Creazione gruppi di rinforzo. Creazione classe con assegnazione al docente di riferimento, poi assegnazione studente alla classe
-- Controllare creazione docenti e studenti
 - Riabilitare il divieto di comandi distruttivi in produzione su AppServiceProvider.php
 
 ## Media priorità (funzionalità importanti ma non critiche)
-- Aggiungere import coordinatori di classe
 - Controllare gli svuotamenti nella pagina import
 - Rendere le FAQ dinamiche tramite pannello di amministrazione
 - Aggiungere pulsante per abilitare/disabilitare il login per gli studenti
@@ -16,6 +14,9 @@
 ## Bassa priorità (funzionalità opzionali o miglioramenti)
 - Aggiungere filtri nelle pagine admin
 - Pagina dei permessi utente
+
+## Facoltativa (miglioramenti opzionali)
+- Aggiungere import coordinatori di classe
 
 
 # PROGRAMMA

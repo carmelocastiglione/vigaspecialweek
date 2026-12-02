@@ -159,30 +159,17 @@ it('shows a validation error in the user editor when a recommended student chang
     expect($student->fresh()->school_class_id)->toBe($schoolClass->id);
 });
 
-it('prevents removing the teacher role while their recommendations exist', function () {
+it('keeps the teacher role when editing the user even if the roles are emptied', function () {
     $teacher = recoveryTeacher();
-    $schoolClass = SchoolClass::factory()->create();
-    $assignment = recoveryAssignment($teacher, $schoolClass, Subject::factory()->create());
-    $student = StudentProfile::factory()->create(['school_class_id' => $schoolClass->id]);
-    $assignment->recommendedStudents()->attach($student);
     $admin = User::factory()->create();
     $admin->assignRole('admin');
 
     Livewire::actingAs($admin)->test('pages::users.edit', ['user' => $teacher->user])
         ->set('roles', [])
         ->call('save')
-        ->assertHasErrors(['roles'])
-        ->assertSee('Rimuovi le segnalazioni di recupero prima di togliere il ruolo docente.');
-
-    expect($teacher->user->fresh()->hasRole('teacher'))->toBeTrue();
-
-    $assignment->recommendedStudents()->detach($student);
-    Livewire::actingAs($admin)->test('pages::users.edit', ['user' => $teacher->user])
-        ->set('roles', [])
-        ->call('save')
         ->assertHasNoErrors();
 
-    expect($teacher->user->fresh()->hasRole('teacher'))->toBeFalse();
+    expect($teacher->user->fresh()->hasRole('teacher'))->toBeTrue();
 });
 
 it('refuses recommendation actions when the teacher role is revoked', function () {

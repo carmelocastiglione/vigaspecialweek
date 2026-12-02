@@ -18,6 +18,20 @@ new class extends Component
         'student' => 'Studenti',
     ];
 
+    private const ROLE_BADGE_LABELS = [
+        'admin' => 'Admin',
+        'teacher' => 'Docente',
+        'student' => 'Studente',
+    ];
+
+    private const ROLE_COLORS = [
+        'admin' => 'red',
+        'teacher' => 'blue',
+        'student' => 'green',
+    ];
+
+    private const OTHER_ROLES = 'other';
+
     #[Title('Gestione Utenti')]
     public string $search = '';
 
@@ -38,7 +52,7 @@ new class extends Component
 
     public function filterByRole(string $role): void
     {
-        if (! array_key_exists($role, self::ROLE_LABELS)) {
+        if ($role !== self::OTHER_ROLES && ! array_key_exists($role, self::ROLE_LABELS)) {
             throw ValidationException::withMessages([
                 'roleFilter' => 'Il ruolo selezionato non è valido.',
             ]);
@@ -103,6 +117,12 @@ new class extends Component
             ];
         }
 
+        $roleCards[] = [
+            'role' => self::OTHER_ROLES,
+            'label' => 'Altri ruoli',
+            'count' => User::query()->whereHas('roles', fn ($query) => $query->whereNotIn('name', array_keys(self::ROLE_LABELS)))->count(),
+        ];
+
         $users = User::query()
             ->with('roles')
             ->when($this->search, function ($query) {
@@ -111,13 +131,18 @@ new class extends Component
                         ->orWhere('email', 'ilike', "%{$this->search}%");
                 });
             })
-            ->when($this->roleFilter, fn ($query) => $query->role($this->roleFilter))
+            ->when($this->roleFilter, fn ($query) => $this->roleFilter === self::OTHER_ROLES
+                ? $query->whereHas('roles', fn ($query) => $query->whereNotIn('name', array_keys(self::ROLE_LABELS)))
+                : $query->role($this->roleFilter))
             ->orderBy($this->sortField, $this->sortDirection)
             ->paginate(15);
 
         return [
             'users' => $users,
             'roleCards' => $roleCards,
+            'assignmentsToDelete' => $this->userToDelete?->teacherProfile?->teachingAssignments()->with(['schoolClass', 'subject'])->get() ?? collect(),
+            'roleColors' => self::ROLE_COLORS,
+            'roleLabels' => self::ROLE_BADGE_LABELS,
         ];
     }
 };
@@ -131,9 +156,18 @@ new class extends Component
     <x-page-header 
         title="Utenti"
         description="Gestisci gli utenti"
-        createRoute="users.create"
-        createLabel="Nuovo Utente"
-    />
+    >
+        <x-slot:actions>
+            <flux:dropdown position="bottom" align="end">
+                <flux:button icon="plus" icon:trailing="chevron-down">Nuovo</flux:button>
+                <flux:navmenu>
+                    <flux:navmenu.item href="{{ route('users.create') }}" icon="user">Utente generico</flux:navmenu.item>
+                    <flux:navmenu.item href="{{ route('users.create', 'teacher') }}" icon="academic-cap">Docente</flux:navmenu.item>
+                    <flux:navmenu.item href="{{ route('users.create', 'student') }}" icon="user-plus">Studente</flux:navmenu.item>
+                </flux:navmenu>
+            </flux:dropdown>
+        </x-slot:actions>
+    </x-page-header>
 
     <!-- Barra di Ricerca -->
     <flux:card class="mb-6">
@@ -148,7 +182,7 @@ new class extends Component
         </flux:field>
     </flux:card>
 
-    <div class="mb-6 grid grid-cols-1 gap-4 sm:grid-cols-3">
+    <div class="mb-6 grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
         @foreach ($roleCards as $roleCard)
             <flux:card class="p-0" wire:key="role-card-{{ $roleCard['role'] }}">
                 <button
@@ -192,7 +226,7 @@ new class extends Component
                         <flux:table.cell>{{ $user->email }}</flux:table.cell>
                         <flux:table.cell>
                             @forelse ($user->roles as $role)
-                                <flux:badge size="sm">{{ $role->name }}</flux:badge>
+                                <flux:badge size="sm" :color="$roleColors[$role->name] ?? 'zinc'">{{ $roleLabels[$role->name] ?? $role->name }}</flux:badge>
                             @empty
                                 <span class="text-gray-500 text-sm">Nessun ruolo</span>
                             @endforelse
@@ -227,6 +261,19 @@ new class extends Component
             <p class="text-gray-600 mt-4">
                 Sei sicuro di voler eliminare <strong>{{ $userToDelete->name }} {{ $userToDelete->surname }}</strong>?
             </p>
+
+            @if ($assignmentsToDelete->isNotEmpty())
+                <flux:callout variant="warning" icon="exclamation-triangle" class="mt-4">
+                    <flux:callout.heading>Verranno eliminate anche {{ $assignmentsToDelete->count() }} assegnazioni</flux:callout.heading>
+                    <flux:callout.text>
+                        <ul class="list-disc pl-5">
+                            @foreach ($assignmentsToDelete as $assignment)
+                                <li wire:key="assignment-{{ $assignment->id }}">{{ $assignment->schoolClass->description }} - {{ $assignment->subject->description }}</li>
+                            @endforeach
+                        </ul>
+                    </flux:callout.text>
+                </flux:callout>
+            @endif
         @endif
 
         <div class="flex gap-3 justify-end mt-6">

@@ -1,8 +1,12 @@
 <?php
 
+use App\Models\SchoolClass;
+use App\Models\Subject;
+use App\Models\TeacherProfile;
 use App\Models\User;
 use Database\Seeders\RoleAndPermissionSeeder;
 use Livewire\Livewire;
+use Spatie\Permission\Models\Role;
 
 it('shows role counts without profile controls', function () {
     $this->seed(RoleAndPermissionSeeder::class);
@@ -43,4 +47,49 @@ it('filters and unfilters users by the selected role', function () {
         ->call('filterByRole', 'student')
         ->assertSet('roleFilter', '')
         ->assertSee($teacher->email);
+});
+
+it('counts and filters users with roles other than admin, teacher and student', function () {
+    $this->seed(RoleAndPermissionSeeder::class);
+    Role::create(['name' => 'segreteria']);
+
+    $admin = User::factory()->create();
+    $admin->assignRole('admin');
+
+    $other = User::factory()->create();
+    $other->assignRole('segreteria');
+
+    $student = User::factory()->create();
+    $student->assignRole('student');
+
+    $this->actingAs($admin);
+
+    Livewire::test('pages::users.index')
+        ->assertSeeInOrder(['Altri ruoli', '1'])
+        ->call('filterByRole', 'other')
+        ->assertSee($other->email)
+        ->assertDontSee($student->email);
+});
+
+it('lists the teaching assignments that will be deleted with a teacher', function () {
+    $this->seed(RoleAndPermissionSeeder::class);
+
+    $admin = User::factory()->create();
+    $admin->assignRole('admin');
+
+    $profile = TeacherProfile::factory()->create();
+    $teacher = $profile->user;
+    $teacher->assignRole('teacher');
+    $assignment = $profile->teachingAssignments()->create([
+        'school_class_id' => SchoolClass::factory()->create()->id,
+        'subject_id' => Subject::factory()->create()->id,
+    ]);
+
+    $this->actingAs($admin);
+
+    Livewire::test('pages::users.index')
+        ->call('confirmDelete', $teacher->id)
+        ->assertSee('Verranno eliminate anche 1 assegnazioni')
+        ->assertSee($assignment->schoolClass->description)
+        ->assertSee($assignment->subject->description);
 });
