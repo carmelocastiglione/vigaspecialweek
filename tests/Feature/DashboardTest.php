@@ -238,7 +238,7 @@ it('shows teachers only their own assignments, recommendations and activity like
 
     $this->actingAs($teacher->user)->get(route('dashboard'))
         ->assertSee('Classe personale')
-        ->assertSee('1 segnalazioni')
+        ->assertSee('1 recuperi')
         ->assertSee('Proposta personale')
         ->assertSee('1 like')
         ->assertDontSee('Classe altrui')

@@ -80,13 +80,13 @@ new class extends Component
 ?>
 
 <div class="flex flex-col gap-6">
-    <div>
-        <flux:link :href="route('teacher.classes')" wire:navigate>Torna alle mie classi</flux:link>
-    </div>
+    <div class="flex flex-wrap items-start justify-between gap-4">
+        <div>
+            <flux:heading size="xl" level="1">{{ $assignment->schoolClass->description }} · {{ $assignment->subject->description }}</flux:heading>
+            <flux:subheading>Studenti della classe</flux:subheading>
+        </div>
 
-    <div>
-        <flux:heading size="xl" level="1">{{ $assignment->schoolClass->description }} · {{ $assignment->subject->description }}</flux:heading>
-        <flux:subheading>Studenti della classe</flux:subheading>
+        <flux:button :href="route('teacher.classes')" wire:navigate class="!bg-purple-600 !text-white hover:!bg-purple-700">Conferma e torna alle classi</flux:button>
     </div>
 
     <flux:callout icon="information-circle" color="blue">
