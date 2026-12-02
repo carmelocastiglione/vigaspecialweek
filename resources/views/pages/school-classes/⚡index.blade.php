@@ -149,6 +149,7 @@ new class extends Component
                             <flux:dropdown position="bottom" align="end">
                                 <flux:button variant="ghost" size="sm" icon="ellipsis-horizontal"></flux:button>
                                 <flux:navmenu>
+                                    <flux:navmenu.item href="{{ route('school-classes.manage', $schoolClass) }}" icon="user-group">Gestione classe</flux:navmenu.item>
                                     <flux:navmenu.item href="{{ route('school-classes.edit', $schoolClass) }}" icon="pencil-square">Modifica</flux:navmenu.item>
                                     <flux:navmenu.item wire:click="confirmDelete({{ $schoolClass->id }})" href="#" icon="trash" variant="danger">Elimina</flux:navmenu.item>
                                 </flux:navmenu>

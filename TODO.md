@@ -1,16 +1,15 @@
 # TODO
 
+- Completare la pagina di gestione attività
 - Aggiungere filtri nelle pagine admin
 - Sistemare aggiunta, modifica ed eliminazione attività di recupero e rinforzo
 - Modifica del codice interno nella pagina degli studenti
 - Togliere nella pagina degli studenti, alla creazione o alla modifica, il campo classe come obbligatorio
-- Nella pagina delle classi, mettere la gestione degli studenti in una azione separata
 - Aggiungere import coordinatori di classe
 - Controllare gli svuotamenti nella pagina import
 - Creazione gruppi di rinforzo. Creazione classe con assegnazione al docente di riferimento, poi assegnazione studente alla classe
-- Completare la pagina di gestione attività
 - Controllare la pagina dei like alle attività per studenti e admin
-- Aggiungere pagina attività per docenti (con visualizzazione dei like ricevuti)
+- Migliorare pagina attività per docenti
 - Controllare creazione docenti e studenti
 - Rendere le FAQ dinamiche tramite pannello di amministrazione
 - Aggiungere pulsante per abilitare/disabilitare il login per gli studenti

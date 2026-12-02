@@ -56,6 +56,7 @@ Route::middleware(['auth', 'verified', 'role:admin'])->prefix('admin')->group(fu
     // Gestione Classi
     Route::livewire('/school-classes', 'pages::school-classes.index')->name('school-classes.index');
     Route::livewire('/school-classes/create', 'pages::school-classes.create')->name('school-classes.create');
+    Route::livewire('/school-classes/{schoolClass}/manage', 'pages::school-classes.manage')->name('school-classes.manage');
     Route::livewire('/school-classes/{schoolClass}/edit', 'pages::school-classes.edit')->name('school-classes.edit');
     // Gestione Attività
     Route::livewire('/activities', 'pages::activities.index')->name('activities.index');

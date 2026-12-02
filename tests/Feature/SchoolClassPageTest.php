@@ -159,6 +159,33 @@ it('shows coordinators after the track and leaves the cell empty when none is as
         ->and($xpath->evaluate("normalize-space((//tr[@data-flux-row][td[normalize-space(.)='2B']]/td)[4])"))->toBe('');
 });
 
+it('links class management from the action menu and keeps student controls off the edit page', function () {
+    $this->seed(RoleAndPermissionSeeder::class);
+    $admin = User::factory()->create();
+    $admin->assignRole('admin');
+    $schoolClass = SchoolClass::factory()->create();
+
+    Livewire::actingAs($admin)->test('pages::school-classes.index')
+        ->assertSee('Gestione classe')
+        ->assertSee(route('school-classes.manage', $schoolClass));
+
+    Livewire::actingAs($admin)->test('pages::school-classes.edit', ['schoolClass' => $schoolClass])
+        ->assertDontSee('Alunni della classe')
+        ->assertDontSee('Aggiungi alunno');
+});
+
+it('restricts the class management page to administrators', function () {
+    $this->seed(RoleAndPermissionSeeder::class);
+    $admin = User::factory()->create();
+    $admin->assignRole('admin');
+    $schoolClass = SchoolClass::factory()->create();
+    $student = User::factory()->create();
+    $student->assignRole('student');
+
+    $this->actingAs($admin)->get(route('school-classes.manage', $schoolClass))->assertOk();
+    $this->actingAs($student)->get(route('school-classes.manage', $schoolClass))->assertForbidden();
+});
+
 it('replaces a coordinator and transfers the selected teacher from another class', function () {
     $this->seed(RoleAndPermissionSeeder::class);
     $admin = User::factory()->create();
@@ -283,7 +310,7 @@ it('lists students and removes and reassigns an existing profile without deletin
     $student = StudentProfile::factory()->create(['school_class_id' => $schoolClass->id, 'internal_id' => 'ST-1']);
     $student->user->assignRole('student');
 
-    $component = Livewire::actingAs($admin)->test('pages::school-classes.edit', ['schoolClass' => $schoolClass])
+    $component = Livewire::actingAs($admin)->test('pages::school-classes.manage', ['schoolClass' => $schoolClass])
         ->assertSee($student->user->surname.' '.$student->user->name)
         ->assertSee($student->user->email)
         ->call('removeStudent', $student->id)
@@ -308,7 +335,7 @@ it('transfers an existing student from another class', function () {
     $otherClass = SchoolClass::factory()->create(['description' => 'Altra classe']);
     $student = StudentProfile::factory()->create(['school_class_id' => $otherClass->id]);
 
-    Livewire::actingAs($admin)->test('pages::school-classes.edit', ['schoolClass' => $schoolClass])
+    Livewire::actingAs($admin)->test('pages::school-classes.manage', ['schoolClass' => $schoolClass])
         ->assertSee('Altra classe')
         ->set('studentProfileToAdd', $student->id)
         ->call('addStudent')
@@ -325,7 +352,7 @@ it('rejects invalid additions and removal of students from another class', funct
     $student = StudentProfile::factory()->create();
     $currentStudent = StudentProfile::factory()->create(['school_class_id' => $schoolClass->id]);
 
-    $component = Livewire::actingAs($admin)->test('pages::school-classes.edit', ['schoolClass' => $schoolClass])
+    $component = Livewire::actingAs($admin)->test('pages::school-classes.manage', ['schoolClass' => $schoolClass])
         ->call('addStudent')
         ->assertHasErrors(['studentProfileToAdd' => 'required'])
         ->set('studentProfileToAdd', 99999999)
@@ -355,12 +382,12 @@ it('blocks removal and transfer of students with recovery recommendations', func
     ]);
     $assignment->recommendedStudents()->attach($student);
 
-    Livewire::actingAs($admin)->test('pages::school-classes.edit', ['schoolClass' => $schoolClass])
+    Livewire::actingAs($admin)->test('pages::school-classes.manage', ['schoolClass' => $schoolClass])
         ->call('removeStudent', $student->id)
         ->assertHasErrors(['profile.school_class_id'])
         ->assertSee('Rimuovi le segnalazioni di recupero prima di cambiare la classe.');
 
-    Livewire::actingAs($admin)->test('pages::school-classes.edit', ['schoolClass' => $otherClass])
+    Livewire::actingAs($admin)->test('pages::school-classes.manage', ['schoolClass' => $otherClass])
         ->set('studentProfileToAdd', $student->id)
         ->call('addStudent')
         ->assertHasErrors(['profile.school_class_id'])
@@ -378,7 +405,7 @@ it('preserves both profiles when an inconsistent user is removed from a class', 
     $student = StudentProfile::factory()->create(['school_class_id' => $schoolClass->id]);
     $teacher = TeacherProfile::factory()->create(['user_id' => $student->user_id]);
 
-    Livewire::actingAs($admin)->test('pages::school-classes.edit', ['schoolClass' => $schoolClass])
+    Livewire::actingAs($admin)->test('pages::school-classes.manage', ['schoolClass' => $schoolClass])
         ->call('removeStudent', $student->id)
         ->assertHasErrors(['profile.school_class_id'])
         ->assertSee('Questo utente ha già due profili.');
@@ -393,14 +420,14 @@ it('checks class and user permissions when changing students', function () {
     $admin->assignRole('admin');
     $schoolClass = SchoolClass::factory()->create();
     $student = StudentProfile::factory()->create(['school_class_id' => $schoolClass->id]);
-    $component = Livewire::actingAs($admin)->test('pages::school-classes.edit', ['schoolClass' => $schoolClass]);
+    $component = Livewire::actingAs($admin)->test('pages::school-classes.manage', ['schoolClass' => $schoolClass]);
 
     $limitedUser = User::factory()->create();
     $limitedUser->givePermissionTo('school-classes.edit');
     $this->actingAs($limitedUser);
     $component->call('removeStudent', $student->id)->assertForbidden();
 
-    $component = Livewire::actingAs($admin)->test('pages::school-classes.edit', ['schoolClass' => $schoolClass])
+    $component = Livewire::actingAs($admin)->test('pages::school-classes.manage', ['schoolClass' => $schoolClass])
         ->set('studentProfileToAdd', $student->id);
     $unauthorized = User::factory()->create();
     $this->actingAs($unauthorized);
