@@ -8,6 +8,7 @@
 - Modifiche all'interfaccia dei docenti
 - Filtro per docenti nella pagina admin della segnalazione rinforzi
 - Rivista pagina gestione utenti
+- Nella pagina dei like studenti, i risultati sono filtrati in base allo studente (biennio/triennio). Aggiunti docenti proponenti per le attività.
 
 2026-12-01:
 - Aggiunto importazione CSV per le attività di rinforzo e potenziamento

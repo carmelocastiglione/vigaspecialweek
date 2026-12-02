@@ -69,12 +69,16 @@ new class extends Component
         Gate::authorize('browseStudentActivities', Activity::class);
 
         $user = $this->currentUser();
+        $studentGroup = $user->studentProfile?->trackGroup();
 
         return [
             'activities' => Activity::query()
                 ->where('activity_type', ActivityType::ENRICHMENT->value)
                 ->when($this->search !== '', fn (Builder $query) => $query->whereLike('title', "%{$this->search}%"))
-                ->when($this->beneficiaries !== TrackGroup::TUTTI->value, fn (Builder $query) => $query->where('track_group', $this->beneficiaries))
+                ->when($studentGroup, fn (Builder $query) => $query->where(
+                    fn (Builder $query) => $query->whereNull('track_group')->orWhereIn('track_group', [TrackGroup::TUTTI->value, $studentGroup->value])
+                ))
+                ->when($this->beneficiaries !== TrackGroup::TUTTI->value && ($studentGroup === null || $this->beneficiaries === $studentGroup->value), fn (Builder $query) => $query->where('track_group', $this->beneficiaries))
                 ->when($this->categoryId !== '', fn (Builder $query) => $query->whereHas('enrichmentActivity', fn (Builder $query) => $query->where('category_id', $this->categoryId)))
                 ->when($this->teacherId !== '', fn (Builder $query) => $query->where(
                     fn (Builder $query) => $query->where('user_id', $this->teacherId)->orWhere('secondary_user_id', $this->teacherId)
@@ -82,13 +86,14 @@ new class extends Component
                 ->when($this->showLikedOnly, fn (Builder $query) => $query->whereHas(
                     'likedByUsers', fn (Builder $query) => $query->where('users.id', $user->id)
                 ))
-                ->with('enrichmentActivity.category')
+                ->with(['enrichmentActivity.category', 'user', 'secondaryUser'])
                 ->withExists([
                     'likedByUsers as liked_by_current_user' => fn (Builder $query) => $query->where('users.id', $user->id),
                 ])
                 ->orderBy('title')
                 ->orderBy('id')
                 ->paginate(15),
+            'beneficiaryGroups' => $studentGroup ? [TrackGroup::TUTTI, $studentGroup] : TrackGroup::cases(),
             'categories' => Category::query()->orderBy('description')->get(),
             'teachers' => User::query()
                 ->whereIn('id', Activity::query()->select('user_id')->where('activity_type', ActivityType::ENRICHMENT->value))
@@ -137,9 +142,9 @@ new class extends Component
             <flux:field>
                 <flux:label>Beneficiari</flux:label>
                 <flux:select wire:model.live="beneficiaries">
-                    <option value="{{ TrackGroup::TUTTI->value }}">{{ TrackGroup::TUTTI->label() }}</option>
-                    <option value="{{ TrackGroup::BIENNIO->value }}">{{ TrackGroup::BIENNIO->label() }}</option>
-                    <option value="{{ TrackGroup::TRIENNIO->value }}">{{ TrackGroup::TRIENNIO->label() }}</option>
+                    @foreach ($beneficiaryGroups as $group)
+                        <option value="{{ $group->value }}" wire:key="beneficiary-{{ $group->value }}">{{ $group->label() }}</option>
+                    @endforeach
                 </flux:select>
             </flux:field>
             <flux:field>
@@ -175,9 +180,21 @@ new class extends Component
                     @endif
                     <flux:heading size="lg" level="2">{{ $activity->title }}</flux:heading>
                     @if ($activity->description)
-                        <flux:text>{{ $activity->description }}</flux:text>
+                        <flux:text>{{ \Illuminate\Support\Str::limit($activity->description, 150, ' [...]') }}</flux:text>
                     @endif
                 </div>
+                @php($activityTeachers = collect([$activity->user, $activity->secondaryUser])->filter())
+                @if ($activity->enrichmentActivity?->external)
+                    <div class="flex flex-wrap gap-2">
+                        <flux:badge size="sm" icon="user" color="zinc">Esterno</flux:badge>
+                    </div>
+                @elseif ($activityTeachers->isNotEmpty())
+                    <div class="flex flex-wrap gap-2">
+                        @foreach ($activityTeachers as $teacher)
+                            <flux:badge size="sm" icon="user" color="zinc" wire:key="activity-{{ $activity->id }}-teacher-{{ $teacher->id }}">{{ $teacher->name }} {{ $teacher->surname }}</flux:badge>
+                        @endforeach
+                    </div>
+                @endif
                 <div class="flex items-center justify-between gap-3 border-t border-violet-100 pt-4 dark:border-violet-800">
                     <flux:link :href="route('student.activities.show', $activity)" :aria-label="'Visualizza dettagli: ' . $activity->title" wire:navigate>
                         Visualizza dettagli

@@ -3,6 +3,7 @@
 namespace App\Policies;
 
 use App\Enums\ActivityType;
+use App\Enums\TrackGroup;
 use App\Models\Activity;
 use App\Models\User;
 
@@ -15,8 +16,15 @@ class ActivityPolicy
 
     public function viewStudentActivity(User $user, Activity $activity): bool
     {
-        return $user->hasRole('student')
-            && $activity->activity_type === ActivityType::ENRICHMENT;
+        if (! $user->hasRole('student') || $activity->activity_type !== ActivityType::ENRICHMENT) {
+            return false;
+        }
+
+        $studentGroup = $user->studentProfile?->trackGroup();
+
+        return $studentGroup === null
+            || $activity->track_group === null
+            || in_array($activity->track_group, [TrackGroup::TUTTI, $studentGroup], true);
     }
 
     public function likeActivityAsStudent(User $user, Activity $activity): bool

@@ -2,6 +2,7 @@
 
 namespace App\Models;
 
+use App\Enums\TrackGroup;
 use Database\Factories\StudentProfileFactory;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
@@ -25,6 +26,18 @@ class StudentProfile extends Model
     public function schoolClass(): BelongsTo
     {
         return $this->belongsTo(SchoolClass::class);
+    }
+
+    /** Biennio for years 1-2, triennio for years 3-5, null when the student has no class. */
+    public function trackGroup(): ?TrackGroup
+    {
+        $year = $this->schoolClass?->year;
+
+        return match (true) {
+            $year === null => null,
+            $year <= 2 => TrackGroup::BIENNIO,
+            default => TrackGroup::TRIENNIO,
+        };
     }
 
     /** @return BelongsToMany<TeachingAssignment, $this> */

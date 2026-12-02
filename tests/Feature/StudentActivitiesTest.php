@@ -7,6 +7,8 @@ use App\Enums\TrackGroup;
 use App\Models\Activity;
 use App\Models\Category;
 use App\Models\EnrichmentActivity;
+use App\Models\SchoolClass;
+use App\Models\StudentProfile;
 use App\Models\User;
 use Database\Seeders\RoleAndPermissionSeeder;
 use Illuminate\Support\Facades\Gate;
@@ -453,4 +455,75 @@ it('forbids students from removing likes from remedial activities', function () 
         'activity_id' => $activity->id,
         'user_id' => $student->id,
     ]);
+});
+
+it('shows teacher names, the external label and a truncated description on activity cards', function () {
+    $student = User::factory()->create();
+    $student->assignRole('student');
+    $teacher = User::factory()->create(['name' => 'Anna', 'surname' => 'Verdi']);
+    $secondary = User::factory()->create(['name' => 'Luca', 'surname' => 'Neri']);
+
+    $internal = Activity::factory()->create([
+        'title' => 'Interna',
+        'description' => str_repeat('a', 200),
+        'user_id' => $teacher->id,
+        'secondary_user_id' => $secondary->id,
+        'activity_type' => ActivityType::ENRICHMENT,
+    ]);
+    EnrichmentActivity::create(['activity_id' => $internal->id, 'external' => false]);
+
+    $external = Activity::factory()->create([
+        'title' => 'Esterna',
+        'user_id' => User::factory()->create(['name' => 'Paolo', 'surname' => 'Gialli'])->id,
+        'activity_type' => ActivityType::ENRICHMENT,
+    ]);
+    EnrichmentActivity::create(['activity_id' => $external->id, 'external' => true]);
+
+    $this->actingAs($student)->get(route('student.activities'))
+        ->assertSee('Anna Verdi')
+        ->assertSee('Luca Neri')
+        ->assertSee('Esterno')
+        ->assertDontSee('Paolo Gialli')
+        ->assertSee(str_repeat('a', 150).' [...]', false)
+        ->assertDontSee(str_repeat('a', 151), false);
+});
+
+it('limits activities and beneficiary options to the group of the student year', function (int $year, string $visible, string $hidden, string $hiddenLabel) {
+    $profile = StudentProfile::factory()->create(['school_class_id' => SchoolClass::factory()->create(['year' => $year])->id]);
+    $profile->user->assignRole('student');
+
+    foreach ([
+        'Attività senza gruppo' => null,
+        'Attività tutti' => TrackGroup::TUTTI,
+        'Attività biennio' => TrackGroup::BIENNIO,
+        'Attività triennio' => TrackGroup::TRIENNIO,
+    ] as $title => $group) {
+        Activity::factory()->create(['title' => $title, 'track_group' => $group, 'activity_type' => ActivityType::ENRICHMENT]);
+    }
+
+    Livewire::actingAs($profile->user)->test('pages::student.activities')
+        ->assertSee('Attività senza gruppo')
+        ->assertSee('Attività tutti')
+        ->assertSee($visible)
+        ->assertDontSee($hidden)
+        ->assertDontSeeHtml('value="'.strtolower($hiddenLabel).'"')
+        ->set('beneficiaries', strtolower($hiddenLabel))
+        ->assertDontSee($hidden);
+})->with([
+    'first year' => [1, 'Attività biennio', 'Attività triennio', 'Triennio'],
+    'second year' => [2, 'Attività biennio', 'Attività triennio', 'Triennio'],
+    'third year' => [3, 'Attività triennio', 'Attività biennio', 'Biennio'],
+    'fifth year' => [5, 'Attività triennio', 'Attività biennio', 'Biennio'],
+]);
+
+it('denies viewing and liking activities of the other year group', function () {
+    $profile = StudentProfile::factory()->create(['school_class_id' => SchoolClass::factory()->create(['year' => 1])->id]);
+    $profile->user->assignRole('student');
+
+    $triennio = Activity::factory()->create(['track_group' => TrackGroup::TRIENNIO, 'activity_type' => ActivityType::ENRICHMENT]);
+    $biennio = Activity::factory()->create(['track_group' => TrackGroup::BIENNIO, 'activity_type' => ActivityType::ENRICHMENT]);
+
+    $this->actingAs($profile->user)->get(route('student.activities.show', $triennio))->assertForbidden();
+    $this->actingAs($profile->user)->get(route('student.activities.show', $biennio))->assertOk();
+    expect(Gate::forUser($profile->user)->allows('likeActivityAsStudent', $triennio))->toBeFalse();
 });
