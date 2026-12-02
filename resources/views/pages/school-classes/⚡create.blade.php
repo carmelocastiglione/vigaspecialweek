@@ -85,8 +85,8 @@ new class extends Component
 <div>
     <!-- Header -->
     <div class="mb-6">
-        <flux:heading size="lg">Crea Nuova Aula</flux:heading>
-        <p class="text-gray-600 mt-2">Compila il modulo per aggiungere una nuova aula</p>
+        <flux:heading size="lg">Crea Nuova Classe</flux:heading>
+        <p class="text-gray-600 mt-2">Compila il modulo per aggiungere una nuova classe</p>
     </div>
 
     <!-- Form -->
@@ -180,7 +180,7 @@ new class extends Component
                     type="submit"
                     variant="primary"
                 >
-                    Crea Aula
+                    Crea Classe
                 </flux:button>
             </div>
         </form>

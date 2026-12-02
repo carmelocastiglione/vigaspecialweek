@@ -6,6 +6,7 @@
 - Sistemazione pagina attività per admin
 - Sistemazione pagina like per gli admin
 - Modifiche all'interfaccia dei docenti
+- Filtro per docenti nella pagina admin della segnalazione rinforzi
 
 2026-12-01:
 - Aggiunto importazione CSV per le attività di rinforzo e potenziamento

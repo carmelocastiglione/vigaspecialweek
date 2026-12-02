@@ -160,14 +160,14 @@ new class extends Component
             </flux:table>
         @else
             <div class="text-center py-12">
-                <p class="text-gray-500">Nessuna aula trovata</p>
+                <p class="text-gray-500">Nessuna classe trovata</p>
             </div>
         @endif
     </flux:card>
 
     <!-- Modal Conferma Eliminazione -->
     <flux:modal wire:model="showDeleteModal">
-        <flux:heading level="2">Elimina Aula</flux:heading>
+        <flux:heading level="2">Elimina Classe</flux:heading>
         
         @if ($schoolClassToDelete)
             <p class="text-gray-600 mt-4">
