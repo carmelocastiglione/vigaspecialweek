@@ -6,8 +6,6 @@
 - Riabilitare il divieto di comandi distruttivi in produzione su AppServiceProvider.php
 
 ## Media priorità (funzionalità importanti ma non critiche)
-- Modifica del codice interno nella pagina degli studenti
-- Togliere nella pagina degli studenti, alla creazione o alla modifica, il campo classe come obbligatorio
 - Aggiungere import coordinatori di classe
 - Controllare gli svuotamenti nella pagina import
 - Rendere le FAQ dinamiche tramite pannello di amministrazione

@@ -46,6 +46,7 @@ class UserProfileForm extends Form
         if ($profile = $user->studentProfile) {
             $this->type = 'student';
             $this->school_class_id = $profile->school_class_id === null ? null : (string) $profile->school_class_id;
+            $this->internal_id = $profile->internal_id;
         } elseif ($profile = $user->teacherProfile) {
             $this->type = 'teacher';
             $this->department_id = (string) $profile->department_id;
@@ -67,8 +68,8 @@ class UserProfileForm extends Form
         ];
 
         if ($this->type === 'student') {
-            $allowUnassigned = $user?->studentProfile && $user->studentProfile->school_class_id === null;
-            $rules['school_class_id'] = [$allowUnassigned ? 'nullable' : 'required', 'integer', 'exists:school_classes,id'];
+            $rules['school_class_id'] = ['nullable', 'integer', 'exists:school_classes,id'];
+            $rules['internal_id'] = ['nullable', 'string', 'max:255', Rule::unique('student_profiles', 'internal_id')->ignore($user?->getKey(), 'user_id')];
         } elseif ($this->type === 'teacher') {
             $rules += [
                 'department_id' => ['required', 'integer', 'exists:departments,id'],
