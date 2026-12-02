@@ -66,7 +66,10 @@ class AppServiceProvider extends ServiceProvider
         Date::use(CarbonImmutable::class);
 
         DB::prohibitDestructiveCommands(
-            app()->isProduction(),
+            // Proibisce comandi distruttivi in produzione
+            // Temporaneamente disabilitato 
+            //app()->isProduction(),
+            false
         );
 
         Password::defaults(fn (): ?Password => app()->isProduction()

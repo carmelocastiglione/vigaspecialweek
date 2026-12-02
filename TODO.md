@@ -3,6 +3,7 @@
 ## Alta priorità (funzionalità critiche)
 - Creazione gruppi di rinforzo. Creazione classe con assegnazione al docente di riferimento, poi assegnazione studente alla classe
 - Controllare creazione docenti e studenti
+- Riabilitare il divieto di comandi distruttivi in produzione su AppServiceProvider.php
 
 ## Media priorità (funzionalità importanti ma non critiche)
 - Modifica del codice interno nella pagina degli studenti
