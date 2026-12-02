@@ -50,7 +50,7 @@ class UserSeeder extends Seeder
             'password' => null,
         ])->assignRole('admin'); */
 
-        User::factory()->create([
+        User::create([
             'name' => 'Admin',
             'surname' => 'Admin',
             'email' => 'admin@issvigano.org',
