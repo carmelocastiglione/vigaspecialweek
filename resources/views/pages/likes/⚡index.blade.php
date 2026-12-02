@@ -23,6 +23,7 @@ new class extends Component
 
         return [
             'activities' => Activity::query()
+                ->with('user')
                 ->withCount('likedByUsers')
                 ->orderByDesc('liked_by_users_count')
                 ->orderBy('title')
@@ -65,7 +66,7 @@ new class extends Component
             <flux:table :paginate="$activities">
                 <flux:table.columns>
                     <flux:table.column>Attività</flux:table.column>
-                    <flux:table.column>Tipo</flux:table.column>
+                    <flux:table.column>Docente</flux:table.column>
                     <flux:table.column>Like</flux:table.column>
                 </flux:table.columns>
 
@@ -73,7 +74,13 @@ new class extends Component
                     @foreach ($activities as $activity)
                         <flux:table.row wire:key="activity-{{ $activity->id }}">
                             <flux:table.cell>{{ $activity->title }}</flux:table.cell>
-                            <flux:table.cell>{{ $activity->activity_type->label() }}</flux:table.cell>
+                            <flux:table.cell>
+                                @if ($activity->user)
+                                    {{ $activity->user->name }} {{ $activity->user->surname }}
+                                @else
+                                    Non assegnato
+                                @endif
+                            </flux:table.cell>
                             <flux:table.cell>{{ $activity->liked_by_users_count }}</flux:table.cell>
                         </flux:table.row>
                     @endforeach

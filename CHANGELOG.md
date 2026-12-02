@@ -4,6 +4,7 @@
 - Nella pagina admin, le aule sono visualizzate con la sigla come descrizione (es: T_02)
 - Gestione classe separata (aggiunta/rimozione studenti) nella pagina delle classi sotto admin
 - Sistemazione pagina attività per admin
+- Sistemazione pagina like per gli admin
 
 2026-12-01:
 - Aggiunto importazione CSV per le attività di rinforzo e potenziamento
