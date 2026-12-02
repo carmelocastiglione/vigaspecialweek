@@ -1,5 +1,8 @@
 # Changelog
 
+2026-12-02:
+- Nella pagina admin, le aule sono visualizzate con la sigla come descrizione (es: T_02)
+
 2026-12-01:
 - Aggiunto importazione CSV per le attività di rinforzo e potenziamento
 - Migliarata visualizzazione attività di potenziamento per gli studenti

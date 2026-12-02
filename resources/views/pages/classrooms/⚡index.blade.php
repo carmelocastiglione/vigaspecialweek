@@ -109,8 +109,8 @@ new class extends Component
         @if ($classrooms->count() > 0)
             <flux:table :paginate="$classrooms">
                 <flux:table.columns>
-                    <flux:table.column sortable :sorted="$sortField === 'description'" :direction="$sortDirection" wire:click="sortBy('description')">Descrizione</flux:table.column>
                     <flux:table.column sortable :sorted="$sortField === 'internal_id'" :direction="$sortDirection" wire:click="sortBy('internal_id')">ID Interno</flux:table.column>
+                    <flux:table.column sortable :sorted="$sortField === 'description'" :direction="$sortDirection" wire:click="sortBy('description')">Descrizione</flux:table.column>
                     <flux:table.column sortable :sorted="$sortField === 'capacity'" :direction="$sortDirection" wire:click="sortBy('capacity')">Capacità</flux:table.column>
                     <flux:table.column >Tipo</flux:table.column>
                     <flux:table.column >Edificio</flux:table.column>
@@ -122,10 +122,10 @@ new class extends Component
                 @foreach ($classrooms as $classroom)
                     <flux:table.row>
                         <flux:table.cell class="font-semibold">
-                            {{ $classroom->description }}
+                            {{ $classroom->internal_id }}
                         </flux:table.cell>
                         <flux:table.cell>
-                            {{ $classroom->internal_id }}
+                            {{ $classroom->description }}
                         </flux:table.cell>
                         <flux:table.cell>
                             {{ $classroom->capacity }}
