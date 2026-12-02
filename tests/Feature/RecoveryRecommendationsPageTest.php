@@ -18,7 +18,7 @@ function recoveryAdmin(): User
     return $admin;
 }
 
-function recoveryAssignment(): TeachingAssignment
+function pageRecoveryAssignment(): TeachingAssignment
 {
     return TeachingAssignment::forceCreate([
         'teacher_profile_id' => TeacherProfile::factory()->create()->id,
@@ -33,9 +33,9 @@ it('shows recovery recommendations page to admin', function () {
 });
 
 it('filters the recommendations list by teacher name, surname or email ignoring case', function (string $search) {
-    $match = recoveryAssignment();
+    $match = pageRecoveryAssignment();
     $match->teacherProfile->user->update(['name' => 'Mario', 'surname' => 'Rossi', 'email' => 'mario.rossi@example.test']);
-    $other = recoveryAssignment();
+    $other = pageRecoveryAssignment();
     $other->teacherProfile->user->update(['name' => 'Luca', 'surname' => 'Bianchi', 'email' => 'luca@example.test']);
 
     $this->actingAs(recoveryAdmin());
@@ -47,7 +47,7 @@ it('filters the recommendations list by teacher name, surname or email ignoring 
 })->with(['MARIO', 'rOSSi', 'MARIO.ROSSI@EXAMPLE']);
 
 it('adds and removes students of the assignment class', function () {
-    $assignment = recoveryAssignment();
+    $assignment = pageRecoveryAssignment();
     $student = StudentProfile::factory()->create(['school_class_id' => $assignment->school_class_id]);
 
     $this->actingAs(recoveryAdmin());
@@ -63,7 +63,7 @@ it('adds and removes students of the assignment class', function () {
 });
 
 it('rejects students from other classes', function () {
-    $assignment = recoveryAssignment();
+    $assignment = pageRecoveryAssignment();
     $other = StudentProfile::factory()->create();
 
     $this->actingAs(recoveryAdmin());

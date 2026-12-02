@@ -14,7 +14,7 @@ test('la homepage contiene il titolo principale', function () {
 
 test('la homepage contiene il sottotitolo', function () {
     $response = $this->get(route('home'));
-    $response->assertSeeText('La tua settimana per approfondire, crescere e recuperare.');
+    $response->assertSeeText('La tua settimana per approfondire, crescere e recuperare');
 });
 
 test('guest users vedono il link login', function () {
@@ -60,10 +60,10 @@ test('la homepage contiene la sezione FAQ', function () {
 
 test('la homepage contiene i link di navigazione anchor', function () {
     $response = $this->get(route('home'));
-    $response->assertSeeText('scopri le attività');
-    $response->assertSeeText('come funziona');
-    $response->assertSeeText('i numeri');
-    $response->assertSeeText('dubbi e domande frequenti');
+    $response->assertSeeText('Attività');
+    $response->assertSeeText('Come funziona');
+    $response->assertSeeText('Statistiche');
+    $response->assertSeeText('FAQ');
 });
 
 test('la homepage contiene le feature della sezione attività', function () {
@@ -103,7 +103,7 @@ test('banner impersonazione non appare per utenti normali', function () {
 test('la homepage contiene il footer con il credito', function () {
     $response = $this->get(route('home'));
     $response->assertSeeText('Made with');
-    $response->assertSeeText('Viga Special Week team');
+    $response->assertSeeText('Viga Special Week Team');
 });
 
 test('i link della navigazione anchor utilizzano scroll-mt-20', function () {

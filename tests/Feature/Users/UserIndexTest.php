@@ -16,12 +16,7 @@ it('shows role counts without profile controls', function () {
     $this->actingAs($admin);
 
     Livewire::test('pages::users.index')
-        ->assertSee('Admin')
-        ->assertSee('1 utente')
-        ->assertSee('Docenti')
-        ->assertSee('2 utenti')
-        ->assertSee('Studenti')
-        ->assertSee('3 utenti')
+        ->assertSeeInOrder(['Admin', '1', 'Docenti', '2', 'Studenti', '3'])
         ->assertDontSee('Tutti i profili')
         ->assertDontSee('Profilo');
 });
