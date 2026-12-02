@@ -88,9 +88,25 @@ new class extends Component
     {
         abort_unless($this->type !== null && $this->step === 'upload', 403);
         $this->validate(['file' => ['required', 'file', 'mimes:csv,txt', 'extensions:csv', 'max:2048']]);
-        $this->result = $importer->process($this->type, $this->file->getRealPath());
-        $this->fileHash = hash_file('sha256', $this->file->getRealPath());
+        [$this->result, $this->fileHash] = $this->withLocalFile(
+            fn (string $path): array => [$importer->process($this->type, $path), hash_file('sha256', $path)]
+        );
         $this->step = 'review';
+    }
+
+    /**
+     * Gives the callback a local copy of the upload, as temporary uploads may live on a remote disk.
+     */
+    private function withLocalFile(callable $callback): mixed
+    {
+        $path = tempnam(sys_get_temp_dir(), 'import');
+        file_put_contents($path, $this->file->get());
+
+        try {
+            return $callback($path);
+        } finally {
+            @unlink($path);
+        }
     }
 
     public function import(CsvImportService $importer): void
@@ -98,14 +114,22 @@ new class extends Component
         abort_unless($this->type !== null && $this->step === 'review' && $this->fileHash !== null, 403);
         $this->validate(['file' => ['required', 'file', 'mimes:csv,txt', 'extensions:csv', 'max:2048']]);
 
-        if (! hash_equals($this->fileHash, hash_file('sha256', $this->file->getRealPath()))) {
+        $result = $this->withLocalFile(function (string $path) use ($importer): ?array {
+            if (! hash_equals($this->fileHash, hash_file('sha256', $path))) {
+                return null;
+            }
+
+            return $importer->process($this->type, $path, true);
+        });
+
+        if ($result === null) {
             $this->addError('file', 'Il file è cambiato: ripeti il controllo prima di importare.');
             $this->step = 'upload';
 
             return;
         }
 
-        $this->result = $importer->process($this->type, $this->file->getRealPath(), true);
+        $this->result = $result;
         $this->step = 'summary';
         $this->file = null;
         $this->fileHash = null;
