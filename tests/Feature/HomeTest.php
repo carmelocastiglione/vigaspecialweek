@@ -2,6 +2,7 @@
 
 use App\Enums\ActivityType;
 use App\Models\Activity;
+use App\Models\Faq;
 use App\Models\User;
 
 test('la homepage è accessibile a tutti', function () {
@@ -87,12 +88,36 @@ test('la homepage mostra statistiche pari a zero quando non ci sono attività', 
 });
 
 test('la homepage contiene la sezione FAQ', function () {
+    Faq::factory()->create([
+        'question' => "Che cos'è la Viga Special Week?",
+    ]);
+
     $response = $this->get(route('home'));
     $response->assertSeeText('Domande frequenti');
     $response->assertSeeText('Che cos\'è la Viga Special Week?');
 });
 
+test('la homepage omette la sezione FAQ quando non ci sono domande', function () {
+    $response = $this->get(route('home'));
+
+    $response->assertDontSee('id="faq"', escape: false)
+        ->assertDontSeeText('Domande frequenti');
+});
+
+test('la homepage mostra le risposte FAQ come testo escapato', function () {
+    Faq::factory()->create([
+        'answer' => '<script>alert(1)</script>',
+    ]);
+
+    $response = $this->get(route('home'));
+
+    $response->assertSee('&lt;script&gt;alert(1)&lt;/script&gt;', escape: false)
+        ->assertDontSee('<script>alert(1)</script>', escape: false);
+});
+
 test('la homepage contiene i link di navigazione anchor', function () {
+    Faq::factory()->create();
+
     $response = $this->get(route('home'));
     $response->assertSeeText('Attività');
     $response->assertSeeText('Come funziona');
@@ -141,6 +166,8 @@ test('la homepage contiene il footer con il credito', function () {
 });
 
 test('i link della navigazione anchor utilizzano scroll-mt-20', function () {
+    Faq::factory()->create();
+
     $response = $this->get(route('home'));
     $response->assertSee('id="attivita-disponibili"', escape: false);
     $response->assertSee('id="come-funziona"', escape: false);

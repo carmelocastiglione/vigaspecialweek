@@ -3,6 +3,7 @@
         <flux:navlist aria-label="{{ __('Settings') }}">
             <flux:navlist.item :href="route('settings.admin.index')" :current="request()->routeIs('settings.admin.index')" wire:navigate>Generali</flux:navlist.item>
             <flux:navlist.item :href="route('settings.admin.deadlines')" :current="request()->routeIs('settings.admin.deadlines')" wire:navigate>Scadenze</flux:navlist.item>
+            <flux:navlist.item :href="route('settings.admin.faqs')" :current="request()->routeIs('settings.admin.faqs')" wire:navigate>FAQ</flux:navlist.item>
         </flux:navlist>
     </div>
 

@@ -81,10 +81,12 @@
           <a href="#numeri" class="font-semibold text-gray-400 hover:text-purple-300 transition-colors flex items-center gap-2">
             Statistiche
           </a>
-          <span class="hidden sm:inline text-gray-600">•</span>
-          <a href="#faq" class="font-semibold text-gray-400 hover:text-purple-300 transition-colors flex items-center gap-2">
-            FAQ
-          </a>
+          @if ($faqs->isNotEmpty())
+            <span class="hidden sm:inline text-gray-600">•</span>
+            <a href="#faq" class="font-semibold text-gray-400 hover:text-purple-300 transition-colors flex items-center gap-2">
+              FAQ
+            </a>
+          @endif
         </div>
       </div>
     </div>
@@ -360,58 +362,36 @@
     </div>
   </div>
 
-  <!-- FAQ Section -->
-  <div id="faq" class="relative py-24 sm:py-32 bg-white scroll-mt-0">
-    <!-- Background decoration -->
-    <div class="absolute right-0 top-0 -z-10 w-96 h-96 rounded-full bg-gradient-to-bl from-pink-100 to-purple-100 opacity-40 blur-3xl"></div>
+  @if ($faqs->isNotEmpty())
+    <!-- FAQ Section -->
+    <div id="faq" class="relative py-24 sm:py-32 bg-white scroll-mt-0">
+      <!-- Background decoration -->
+      <div class="absolute right-0 top-0 -z-10 w-96 h-96 rounded-full bg-gradient-to-bl from-pink-100 to-purple-100 opacity-40 blur-3xl"></div>
 
-    <div class="mx-auto max-w-7xl px-6 lg:px-8">
-      <div class="mx-auto max-w-3xl text-center mb-16">
-        <div class="inline-flex items-center rounded-full border border-purple-200 bg-purple-50 px-4 py-1.5 mb-4">
-          <span class="text-sm font-semibold text-purple-700">Domande frequenti</span>
+      <div class="mx-auto max-w-7xl px-6 lg:px-8">
+        <div class="mx-auto max-w-3xl text-center mb-16">
+          <div class="inline-flex items-center rounded-full border border-purple-200 bg-purple-50 px-4 py-1.5 mb-4">
+            <span class="text-sm font-semibold text-purple-700">Domande frequenti</span>
+          </div>
+
+          <h2 class="text-4xl sm:text-5xl font-bold text-gray-900 mb-6">
+            FAQ
+          </h2>
+
+          <p class="text-lg text-gray-600">
+            Qui troverai le risposte alle domande più comuni sulla Viga Special Week
+          </p>
         </div>
 
-        <h2 class="text-4xl sm:text-5xl font-bold text-gray-900 mb-6">
-          FAQ
-        </h2>
-
-        <p class="text-lg text-gray-600">
-          Qui troverai le risposte alle domande più comuni sulla Viga Special Week
-        </p>
-      </div>
-
-      <!-- FAQ Items -->
-      <div class="mx-auto max-w-4xl space-y-4">
-        <x-faq-item question="Che cos'è la Viga Special Week?" answer="È una settimana speciale, dal 19 al 24 gennaio 2026 dedicata al recupero dei debiti e al potenziamento per chi non ha debiti." />
-        
-        <x-faq-item question="Se ho dei debiti, posso fare anche i corsi di potenziamento?" answer="Si, quando non avrai i corsi di recupero potrai frequentare i corsi di potenziamento." />
-        
-        <x-faq-item question="Quali sono gli orari della Viga Special Week?" answer="Dal Lunedì al Giovedì 8-14, Venerdì e Sabato dalle 8-12. Ma alcuni possono uscire prima" />
-
-        <x-faq-item question="Se non ho debiti a che ora esco?" answer="Sempre alle 12" />
-
-        <x-faq-item question="Se ho un solo debito a che ora esco?" answer=" Se hai un solo debito: quando non sei impegnato in attività di recupero, puoi uscire alle 12." />
-
-        <x-faq-item question="Quale sarà il mio orario durante la settimana?" answer="Riceverai un orario personale diverso da quello normale, che ti sarà comunicato prima dell'inizio della settimana sull'app VSW" />
-
-        <x-faq-item question="Devo venire a scuola anche se non ho debiti?" answer="Sì. Anche se non hai debiti, parteciperai ai corsi di potenziamento: sono ore di scuola a tutti gli effetti e la presenza è obbligatoria." />
-
-        <x-faq-item question="Cosa faccio se ho uno o più debiti?" answer="Se la tua materia prevede un corso di recupero parteciperai al corso di recupero della materia. Si ricorda che i corsi di recupero sono obbligatori. Se non sei impegnato in recupero, potrai fare attività di potenziamento. Nell'ultimo modulo (dalle 12 alle 14) se non hai i recuperi sarai nei gruppi di studio assistito" />
-
-        <x-faq-item question="Scegliendo un corso significa che sono automaticamente iscritto?" answer="No, stai esprimento la tua preferenza. In base al numero di debiti e quando hai espresso le tue preferenze sarai allocato a dei corsi che hai scelto" />
-
-        <x-faq-item question="Se non esprimo alcuna preferenza sui corsi di potenziamento?" answer="Ti saranno assegnati dei corsi in modo casuali a cui sarai obbligato a partecipare" />
-
-        <x-faq-item question="E se i corsi che voglio fare sono già pieni?" answer="Ti saranno assegnati dei corsi in modo casuali a cui sarai obbligato a partecipare. Per questo è importante scegliere con cura le preferenze dei corsi" />
-
-        <x-faq-item question="Quando saprò a quali corsi posso partecipare?" answer="Quando vedrai il tuo orario definitivo della settimana" />
-
-        <x-faq-item question="Devo studiare per verifiche durante la settimana?" answer="Durante la Viga Special Week non ci saranno verifiche o interrogazioni con voti validi per lo scrutinio. Le verifiche riprenderanno dopo la settimana di recupero." />
-
-        <x-faq-item question="Le attività fuori da scuola sono obbligatorie?" answer="Sì. Se sei iscritto a un'attività che si svolge fuori dall'istituto (palestra, biblioteca, Croce Bianca, ecc.), devi partecipare come a una normale lezione. Sarai sempre accompagnato da docenti della scuola" />
+        <!-- FAQ Items -->
+        <div class="mx-auto max-w-4xl space-y-4">
+          @foreach ($faqs as $faq)
+            <x-faq-item :question="$faq->question" :answer="$faq->answer" />
+          @endforeach
+        </div>
       </div>
     </div>
-  </div>
+  @endif
 
   <!-- Footer -->
   <footer class="relative bg-gradient-to-r from-purple-950 to-slate-900 border-t border-purple-800">

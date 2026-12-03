@@ -8,6 +8,6 @@
     </span>
   </summary>
   <p class="text-gray-600 text-base mt-4">
-    {!! $answer !!}
+    {{ $answer }}
   </p>
 </details>
