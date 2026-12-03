@@ -60,8 +60,8 @@
               </a>
             @endauth
 
-            @if (Route::has('activities.index'))
-              <a href="{{ route('activities.index') }}" class="px-8 py-4 text-base font-semibold rounded-lg border-2 border-purple-400 text-purple-300 hover:bg-purple-400/10 transition-all">
+            @if (Route::has('student.activities'))
+              <a href="{{ route('student.activities') }}" class="px-8 py-4 text-base font-semibold rounded-lg border-2 border-purple-400 text-purple-300 hover:bg-purple-400/10 transition-all">
                 Scopri le attività
               </a>
             @endif
@@ -136,7 +136,7 @@
               </svg>
             </div>
             <h3 class="text-lg font-bold text-gray-900 mb-2">Libertà di scelta</h3>
-            <p class="text-gray-600">Seleziona fino a 20 attività che ti interessano di più. Se non scegli, il sistema farà una selezione casuale.</p>
+            <p class="text-gray-600">Seleziona le attività che ti interessano di più per ciascuna giornata. Se non scegli, il sistema farà una selezione casuale.</p>
           </div>
         </div>
 
@@ -157,8 +157,8 @@
 
       <!-- CTA Button -->
       <div class="mt-16 text-center">
-        @if (Route::has('activities.index'))
-          <a href="{{ route('activities.index') }}" class="inline-flex items-center justify-center px-8 py-4 text-base font-semibold rounded-lg bg-gradient-to-r from-purple-600 to-pink-600 text-white hover:from-purple-700 hover:to-pink-700 transition-all shadow-lg hover:shadow-2xl">
+        @if (Route::has('student.activities'))
+          <a href="{{ route('student.activities') }}" class="inline-flex items-center justify-center px-8 py-4 text-base font-semibold rounded-lg bg-gradient-to-r from-purple-600 to-pink-600 text-white hover:from-purple-700 hover:to-pink-700 transition-all shadow-lg hover:shadow-2xl">
             Visualizza tutte le attività
           </a>
         @endif
@@ -196,9 +196,9 @@
               <div class="flex h-20 w-20 items-center justify-center rounded-full bg-gradient-to-br from-purple-500 to-pink-500 text-white font-bold text-2xl shadow-lg mb-4 ring-4 ring-white">
                 1
               </div>
-              <h3 class="text-lg font-bold text-gray-900 mb-2">Sfoglia</h3>
+              <h3 class="text-lg font-bold text-gray-900 mb-2">Accedi</h3>
               <p class="text-gray-600 text-center text-sm">
-                Visita la sezione attività e scopri tutte le proposte disponibili
+                Accedi per selezionare le attività che più ti interessano
               </p>
             </div>
 
@@ -207,9 +207,9 @@
               <div class="flex h-20 w-20 items-center justify-center rounded-full bg-gradient-to-br from-cyan-500 to-blue-500 text-white font-bold text-2xl shadow-lg mb-4 ring-4 ring-white">
                 2
               </div>
-              <h3 class="text-lg font-bold text-gray-900 mb-2">Accedi</h3>
+              <h3 class="text-lg font-bold text-gray-900 mb-2">Sfoglia</h3>
               <p class="text-gray-600 text-center text-sm">
-                Accedi per selezionare le attività che più ti interessano
+                Visita la sezione attività e scopri tutte le proposte disponibili
               </p>
             </div>
 
@@ -220,7 +220,7 @@
               </div>
               <h3 class="text-lg font-bold text-gray-900 mb-2">Scegli</h3>
               <p class="text-gray-600 text-center text-sm">
-                Seleziona fino a 20 attività o lascia che il sistema scelga per te
+                Seleziona le attività che più ti interessano.
               </p>
             </div>
 
@@ -231,7 +231,7 @@
               </div>
               <h3 class="text-lg font-bold text-gray-900 mb-2">Partecipa</h3>
               <p class="text-gray-600 text-center text-sm">
-                Dal 18/1 visualizza il tuo piano attività e partecipa alle lezioni
+                Durante la Viga Special Week, partecipa alle attività che hai scelto
               </p>
             </div>
           </div>
@@ -244,8 +244,8 @@
           <div class="flex items-center gap-4 p-6">
             <div class="flex h-12 w-12 items-center justify-center rounded-full bg-gradient-to-br from-purple-500 to-pink-500 text-white font-bold shrink-0">1</div>
             <div>
-              <h3 class="font-bold text-gray-900">Sfoglia</h3>
-              <p class="text-sm text-gray-600">Visita la sezione attività e scopri tutte le proposte disponibili</p>
+              <h3 class="font-bold text-gray-900">Accedi</h3>
+              <p class="text-sm text-gray-600">Accedi per selezionare le attività che più ti interessano</p>
             </div>
           </div>
         </div>
@@ -254,8 +254,8 @@
           <div class="flex items-center gap-4 p-6">
             <div class="flex h-12 w-12 items-center justify-center rounded-full bg-gradient-to-br from-cyan-500 to-blue-500 text-white font-bold shrink-0">2</div>
             <div>
-              <h3 class="font-bold text-gray-900">Accedi</h3>
-              <p class="text-sm text-gray-600">Accedi per selezionare le attività che più ti interessano</p>
+              <h3 class="font-bold text-gray-900">Sfoglia</h3>
+              <p class="text-sm text-gray-600">Visita la sezione attività e scopri tutte le proposte disponibili</p>
             </div>
           </div>
         </div>
@@ -265,7 +265,7 @@
             <div class="flex h-12 w-12 items-center justify-center rounded-full bg-gradient-to-br from-yellow-500 to-orange-500 text-white font-bold shrink-0">3</div>
             <div>
               <h3 class="font-bold text-gray-900">Scegli</h3>
-              <p class="text-sm text-gray-600">Seleziona fino a 20 attività o lascia che il sistema scelga per te</p>
+              <p class="text-sm text-gray-600">Seleziona le attività che più ti interessano.</p>
             </div>
           </div>
         </div>
@@ -275,7 +275,7 @@
             <div class="flex h-12 w-12 items-center justify-center rounded-full bg-gradient-to-br from-green-500 to-emerald-500 text-white font-bold shrink-0">4</div>
             <div>
               <h3 class="font-bold text-gray-900">Partecipa</h3>
-              <p class="text-sm text-gray-600">Dal 18/1 visualizza il tuo piano attività e partecipa alle lezioni</p>
+              <p class="text-sm text-gray-600">Durante la Viga Special Week, partecipa alle attività che hai scelto</p>
             </div>
           </div>
         </div>
@@ -316,7 +316,7 @@
               </svg>
             </div>
             <div class="text-5xl font-bold text-transparent bg-gradient-to-r from-purple-300 to-pink-300 bg-clip-text mb-2">
-              {{ $activitiesCount ?? '-' }}
+              {{ $activitiesCount }}
             </div>
             <h3 class="text-lg font-bold text-white mb-2">Attività disponibili</h3>
             <p class="text-gray-300 text-sm">Per tutti gli interessi</p>
@@ -333,7 +333,7 @@
               </svg>
             </div>
             <div class="text-5xl font-bold text-transparent bg-gradient-to-r from-cyan-300 to-blue-300 bg-clip-text mb-2">
-              {{ $teachersCount ?? '-' }}
+              {{ $teachersCount }}
             </div>
             <h3 class="text-lg font-bold text-white mb-2">Insegnanti coinvolti</h3>
             <p class="text-gray-300 text-sm">Con il supporto di enti ed esperti esterni</p>
@@ -350,7 +350,7 @@
               </svg>
             </div>
             <div class="text-5xl font-bold text-transparent bg-gradient-to-r from-yellow-300 to-orange-300 bg-clip-text mb-2">
-              {{ $enrichmentHours ?? '-' }}h
+              {{ $enrichmentHours }}h
             </div>
             <h3 class="text-lg font-bold text-white mb-2">Ore di arricchimento</h3>
             <p class="text-gray-300 text-sm">Dedicate alla tua crescita personale</p>

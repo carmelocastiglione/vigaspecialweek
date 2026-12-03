@@ -1,5 +1,8 @@
 # Changelog
 
+2026-12-03:
+- Sistemazione home page
+
 2026-12-02:
 - Nella pagina admin, le aule sono visualizzate con la sigla come descrizione (es: T_02)
 - Gestione classe separata (aggiunta/rimozione studenti) nella pagina delle classi sotto admin

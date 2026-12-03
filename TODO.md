@@ -2,12 +2,12 @@
 
 ## Alta priorità (funzionalità critiche)
 - Creazione gruppi di rinforzo. Creazione classe con assegnazione al docente di riferimento, poi assegnazione studente alla classe
+- Ottimizzare le pagine per carichi elevati (soprattutto dashboard e pagine studenti)
 - Riabilitare il divieto di comandi distruttivi in produzione su AppServiceProvider.php
 - Funzione per impersonificazione di un utente
 
 ## Media priorità (funzionalità importanti ma non critiche)
 - Controllare gli svuotamenti nella pagina import (pare che non funzioni per potenziamenti e forse rinforzi, bloccandoli)
-- Link alle attività in home page da correggere
 - Rendere le FAQ dinamiche tramite pannello di amministrazione
 - Aggiungere pulsante per abilitare/disabilitare il login per gli studenti
 - Abilitare il login degli studenti solo dopo una data

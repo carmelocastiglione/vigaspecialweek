@@ -1,5 +1,7 @@
 <?php
 
+use App\Enums\ActivityType;
+use App\Models\Activity;
 use App\Models\User;
 
 test('la homepage è accessibile a tutti', function () {
@@ -27,6 +29,13 @@ test('guest users vedono il link attività disponibili', function () {
     $response->assertSeeText('Attività disponibili');
 });
 
+test('i pulsanti delle attività nella homepage portano alla pagina studenti', function () {
+    $response = $this->get(route('home'));
+
+    expect(substr_count($response->getContent(), 'href="'.route('student.activities').'"'))->toBe(2);
+    $response->assertDontSee('href="'.route('activities.index').'"', escape: false);
+});
+
 test('utenti autenticati vedono il link dashboard', function () {
     $user = User::factory()->create();
     $this->actingAs($user);
@@ -50,6 +59,31 @@ test('la homepage contiene la sezione I numeri della Viga Special Week', functio
     $response->assertSeeText('Attività disponibili');
     $response->assertSeeText('Insegnanti coinvolti');
     $response->assertSeeText('Ore di arricchimento');
+});
+
+test('la homepage mostra le statistiche delle attività e dei docenti coinvolti', function () {
+    [$firstTeacher, $secondTeacher, $thirdTeacher] = User::factory()->count(3)->create();
+
+    Activity::factory()->create(['user_id' => $firstTeacher->id, 'secondary_user_id' => $secondTeacher->id, 'duration' => 2]);
+    Activity::factory()->create(['user_id' => $secondTeacher->id, 'secondary_user_id' => $firstTeacher->id, 'duration' => 5, 'repetitions' => 3]);
+    Activity::factory()->create(['activity_type' => ActivityType::REMEDIAL, 'user_id' => $thirdTeacher->id, 'duration' => 9]);
+    Activity::factory()->create(['activity_type' => ActivityType::REMEDIAL, 'user_id' => null, 'secondary_user_id' => null]);
+
+    $response = $this->get(route('home'));
+
+    $response->assertViewHas('activitiesCount', 2)
+        ->assertViewHas('teachersCount', 3)
+        ->assertViewHas('enrichmentHours', 7)
+        ->assertSeeTextInOrder(['I numeri della Viga Special Week', '2', 'Attività disponibili', '3', 'Insegnanti coinvolti', '7h', 'Ore di arricchimento']);
+});
+
+test('la homepage mostra statistiche pari a zero quando non ci sono attività', function () {
+    $response = $this->get(route('home'));
+
+    $response->assertViewHas('activitiesCount', 0)
+        ->assertViewHas('teachersCount', 0)
+        ->assertViewHas('enrichmentHours', 0)
+        ->assertSeeText('0h');
 });
 
 test('la homepage contiene la sezione FAQ', function () {
