@@ -1,5 +1,6 @@
 <?php
 
+use App\Models\ActivityRepetitionSlot;
 use App\Models\ScheduleSlot;
 use App\Models\User;
 use Database\Seeders\RoleAndPermissionSeeder;
@@ -72,6 +73,19 @@ it('validates times, duplicates and overlaps', function () {
 
     $component->set('startTime', '10:00')->call('save')->assertHasNoErrors();
     expect(ScheduleSlot::query()->count())->toBe(2);
+});
+
+it('refuses to delete a slot used in the planning and shows why', function () {
+    $slot = ScheduleSlot::factory()->create();
+    ActivityRepetitionSlot::factory()->create(['schedule_slot_id' => $slot->id]);
+
+    Livewire::actingAs(slotAdmin())->test('pages::settings.admin.slots')
+        ->assertSee('In uso: 1')
+        ->call('delete', $slot->id)
+        ->assertDispatched('toast-show', fn ($event, $params) => str_contains($params['slots']['text'], 'Impossibile eliminare lo slot')
+            && str_contains($params['slots']['text'], '1 ripetizione'));
+
+    $this->assertModelExists($slot);
 });
 
 it('rechecks administrator authorization on each action', function (string $action) {

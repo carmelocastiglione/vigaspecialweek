@@ -6,6 +6,7 @@ use Database\Factories\ScheduleSlotFactory;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
+use Illuminate\Database\Eloquent\Relations\HasMany;
 
 /**
  * @property int $id
@@ -38,6 +39,12 @@ class ScheduleSlot extends Model
             'day_of_week' => 'integer',
             'slot_number' => 'integer',
         ];
+    }
+
+    /** @return HasMany<ActivityRepetitionSlot, $this> */
+    public function repetitionSlots(): HasMany
+    {
+        return $this->hasMany(ActivityRepetitionSlot::class);
     }
 
     public function dayName(): string

@@ -95,7 +95,19 @@ new class extends Component
 
     public function delete(int $id): void
     {
-        ScheduleSlot::findOrFail($id)->delete();
+        $slot = ScheduleSlot::findOrFail($id);
+        $plannedCount = $slot->repetitionSlots()->count();
+
+        if ($plannedCount > 0) {
+            Flux::toast(
+                text: "Impossibile eliminare lo slot: è assegnato a {$plannedCount} ".($plannedCount === 1 ? 'ripetizione' : 'ripetizioni').'. Rimuovi prima le assegnazioni dalla pianificazione.',
+                variant: 'danger',
+            );
+
+            return;
+        }
+
+        $slot->delete();
 
         if ($this->editingSlotId === $id) {
             $this->cancelEdit();
@@ -108,6 +120,7 @@ new class extends Component
     {
         return [
             'slotsByDay' => ScheduleSlot::query()
+                ->withCount('repetitionSlots')
                 ->orderBy('day_of_week')
                 ->orderBy('slot_number')
                 ->get()
@@ -150,10 +163,15 @@ new class extends Component
                     <flux:heading>{{ ScheduleSlot::DAYS[$day] }}</flux:heading>
                     @foreach ($slots as $slot)
                         <div wire:key="slot-{{ $slot->id }}" class="flex flex-wrap items-center justify-between gap-3">
-                            <flux:text>Slot {{ $slot->slot_number }} · {{ $slot->timeRange() }}</flux:text>
+                            <flux:text>
+                                Slot {{ $slot->slot_number }} · {{ $slot->timeRange() }}
+                                @if ($slot->repetition_slots_count > 0)
+                                    <flux:badge size="sm" color="amber">In uso: {{ $slot->repetition_slots_count }}</flux:badge>
+                                @endif
+                            </flux:text>
                             <div class="flex gap-2">
                                 <flux:button type="button" size="sm" wire:click="edit({{ $slot->id }})">Modifica</flux:button>
-                                <flux:button type="button" size="sm" variant="danger" wire:click="delete({{ $slot->id }})" wire:confirm="Eliminare questo slot?">Elimina</flux:button>
+                                <flux:button type="button" size="sm" variant="danger" wire:click="delete({{ $slot->id }})" wire:confirm="{{ $slot->repetition_slots_count > 0 ? 'Questo slot è usato nella pianificazione e non potrà essere eliminato finché è assegnato. Continuare?' : 'Eliminare questo slot?' }}">Elimina</flux:button>
                             </div>
                         </div>
                     @endforeach

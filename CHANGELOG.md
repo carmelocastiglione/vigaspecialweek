@@ -6,6 +6,7 @@
 - Pannello FAQ dinamico tramite amministrazione
 - Inserito logo VSW
 - Aggiunta gestione slot orari
+- Creazione tabelle e modelli per le ripetizioni delle attività, studenti assegnati alle ripetizioni e orario ripetizioni
 
 2026-12-02:
 - Nella pagina admin, le aule sono visualizzate con la sigla come descrizione (es: T_02)

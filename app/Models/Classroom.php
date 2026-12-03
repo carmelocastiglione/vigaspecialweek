@@ -2,13 +2,13 @@
 
 namespace App\Models;
 
-use Illuminate\Database\Eloquent\Attributes\Fillable;
-use Illuminate\Database\Eloquent\Factories\HasFactory;
-use Illuminate\Database\Eloquent\Model;
-use Carbon\Carbon; 
-use App\Enums\ClassroomFloor;
 use App\Enums\ClassroomBuilding;
+use App\Enums\ClassroomFloor;
 use App\Enums\ClassroomType;
+use Carbon\Carbon;
+use Illuminate\Database\Eloquent\Attributes\Fillable;
+use Illuminate\Database\Eloquent\Model;
+use Illuminate\Database\Eloquent\Relations\HasMany;
 
 /**
  * @property string|null $internal_id
@@ -22,7 +22,7 @@ use App\Enums\ClassroomType;
  */
 #[Fillable(['internal_id', 'description', 'capacity', 'floor', 'building', 'type'])]
 
-class Classroom extends Model  
+class Classroom extends Model
 {
     protected function casts(): array
     {
@@ -31,5 +31,11 @@ class Classroom extends Model
             'building' => ClassroomBuilding::class,
             'type' => ClassroomType::class,
         ];
+    }
+
+    /** @return HasMany<ActivityRepetitionSlot, $this> */
+    public function repetitionSlots(): HasMany
+    {
+        return $this->hasMany(ActivityRepetitionSlot::class);
     }
 }

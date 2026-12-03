@@ -12,6 +12,7 @@ use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\BelongsToMany;
+use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Database\Eloquent\Relations\HasOne;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
@@ -95,6 +96,12 @@ class Activity extends Model
             'created_at' => $now,
             'updated_at' => $now,
         ], ['activity_id', 'user_id'], ['user_id']);
+    }
+
+    /** Non si può chiamare `repetitions`: esiste già la colonna omonima. */
+    public function activityRepetitions(): HasMany
+    {
+        return $this->hasMany(ActivityRepetition::class);
     }
 
     public function remedialActivity(): HasOne
