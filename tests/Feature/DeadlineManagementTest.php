@@ -20,15 +20,31 @@ it('shows the empty state and restricts the settings page to admins', function (
     $student->assignRole('student');
 
     $this->get(route('settings.admin.index'))->assertRedirect(route('login'));
+    $this->get(route('settings.admin.deadlines'))->assertRedirect(route('login'));
     $this->actingAs($student)->get(route('settings.admin.index'))->assertForbidden();
-    $this->actingAs($admin)->get(route('settings.admin.index'))
+    $this->get(route('settings.admin.deadlines'))->assertForbidden();
+    $this->actingAs($admin)->get(route('settings.admin.deadlines'))
         ->assertOk()
         ->assertSee('Nessuna scadenza presente');
 });
 
+it('links to deadlines below general settings without showing the form on the general page', function () {
+    $admin = deadlineAdmin();
+
+    $this->actingAs($admin)->get(route('settings.admin.index'))
+        ->assertSeeInOrder(['Generali', 'Scadenze'])
+        ->assertSee('href="'.route('settings.admin.deadlines').'"', false)
+        ->assertDontSee('Nessuna scadenza presente')
+        ->assertDontSee('Aggiungi scadenza');
+
+    $this->get(route('settings.admin.deadlines'))
+        ->assertSee('Scadenze informative')
+        ->assertSee('Aggiungi scadenza');
+});
+
 it('creates, edits, cancels and deletes informational deadlines', function () {
     $admin = deadlineAdmin();
-    $component = Livewire::actingAs($admin)->test('pages::settings.admin.index')
+    $component = Livewire::actingAs($admin)->test('pages::settings.admin.deadlines')
         ->set('title', '  Termine iscrizioni  ')
         ->set('date', '2026-01-15')
         ->call('save')
@@ -66,7 +82,7 @@ it('creates, edits, cancels and deletes informational deadlines', function () {
 
 it('validates required fields, title length and calendar dates without saving', function () {
     $admin = deadlineAdmin();
-    $component = Livewire::actingAs($admin)->test('pages::settings.admin.index')
+    $component = Livewire::actingAs($admin)->test('pages::settings.admin.deadlines')
         ->set('title', '   ')
         ->set('date', '')
         ->call('save')
@@ -91,7 +107,7 @@ it('rechecks administrator authorization on each action', function (string $acti
     $student = User::factory()->create();
     $student->assignRole('student');
     $deadline = Deadline::factory()->create();
-    $component = Livewire::actingAs($admin)->test('pages::settings.admin.index')
+    $component = Livewire::actingAs($admin)->test('pages::settings.admin.deadlines')
         ->set('title', 'Non autorizzato')
         ->set('date', '2026-12-01');
 

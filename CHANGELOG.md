@@ -2,6 +2,7 @@
 
 2026-12-03:
 - Sistemazione home page
+- Aggiunta scadenze nelle importazioni admin
 
 2026-12-02:
 - Nella pagina admin, le aule sono visualizzate con la sigla come descrizione (es: T_02)

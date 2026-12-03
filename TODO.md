@@ -16,6 +16,7 @@
 ## Bassa priorità (funzionalità opzionali o miglioramenti)
 - Aggiungere filtri nelle pagine admin
 - Pagina dei permessi utente
+- Mettere scadenze per ruolo
 
 ## Facoltativa (miglioramenti opzionali)
 - Aggiungere import coordinatori di classe
