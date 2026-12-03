@@ -36,6 +36,7 @@ Route::middleware(['auth', 'verified', 'role:admin'])->prefix('admin')->group(fu
     Route::livewire('/settings', 'pages::settings.admin.index')->name('settings.admin.index');
     Route::livewire('/settings/deadlines', 'pages::settings.admin.deadlines')->name('settings.admin.deadlines');
     Route::livewire('/settings/faqs', 'pages::settings.admin.faqs')->name('settings.admin.faqs');
+    Route::livewire('/settings/slots', 'pages::settings.admin.slots')->name('settings.admin.slots');
     // Gestione Utenti
     Route::livewire('/users', 'pages::users.index')->name('users.index');
     Route::livewire('/users/create/{type?}', 'pages::users.create')->name('users.create');

@@ -1,12 +1,187 @@
 {
   "version": "4.0.0",
-  "darkMode": false,
+  "darkMode": true,
   "gridEnabling": false,
   "currentViewName": null,
   "defaultView": {
     "detailLevel": "All",
     "relationshipMode": "All",
-    "tablePositions": [],
+    "tablePositions": [
+      {
+        "name": "activities",
+        "schemaName": "public",
+        "x": 1699.8484802066223,
+        "y": 804.9396104550219
+      },
+      {
+        "name": "activity_likes",
+        "schemaName": "public",
+        "x": 2313.38837890625,
+        "y": 980
+      },
+      {
+        "name": "cache",
+        "schemaName": "public",
+        "x": 12,
+        "y": 12
+      },
+      {
+        "name": "cache_locks",
+        "schemaName": "public",
+        "x": 302.3486328125,
+        "y": 12
+      },
+      {
+        "name": "categories",
+        "schemaName": "public",
+        "x": 12,
+        "y": 980
+      },
+      {
+        "name": "classrooms",
+        "schemaName": "public",
+        "x": 2512.53955078125,
+        "y": 12
+      },
+      {
+        "name": "deadlines",
+        "schemaName": "public",
+        "x": 1256.49560546875,
+        "y": 12
+      },
+      {
+        "name": "departments",
+        "schemaName": "public",
+        "x": 12,
+        "y": 1218
+      },
+      {
+        "name": "enrichment_activities",
+        "schemaName": "public",
+        "x": 541.403515625,
+        "y": 980
+      },
+      {
+        "name": "failed_jobs",
+        "schemaName": "public",
+        "x": 2178.15087890625,
+        "y": 12
+      },
+      {
+        "name": "job_batches",
+        "schemaName": "public",
+        "x": 2847.89306640625,
+        "y": 12
+      },
+      {
+        "name": "jobs",
+        "schemaName": "public",
+        "x": 1871.05078125,
+        "y": 12
+      },
+      {
+        "name": "migrations",
+        "schemaName": "public",
+        "x": 930.46044921875,
+        "y": 12
+      },
+      {
+        "name": "model_has_permissions",
+        "schemaName": "public",
+        "x": 514.056640625,
+        "y": 450
+      },
+      {
+        "name": "model_has_roles",
+        "schemaName": "public",
+        "x": 514.056640625,
+        "y": 766
+      },
+      {
+        "name": "passkeys",
+        "schemaName": "public",
+        "x": 1761.481640625,
+        "y": 1610
+      },
+      {
+        "name": "password_reset_tokens",
+        "schemaName": "public",
+        "x": 605.65283203125,
+        "y": 12
+      },
+      {
+        "name": "permissions",
+        "schemaName": "public",
+        "x": 12,
+        "y": 450
+      },
+      {
+        "name": "recovery_recommendations",
+        "schemaName": "public",
+        "x": 1761.481640625,
+        "y": 1944
+      },
+      {
+        "name": "remedial_activities",
+        "schemaName": "public",
+        "x": 1147.12080078125,
+        "y": 1062
+      },
+      {
+        "name": "role_has_permissions",
+        "schemaName": "public",
+        "x": 514.056640625,
+        "y": 624
+      },
+      {
+        "name": "roles",
+        "schemaName": "public",
+        "x": 12,
+        "y": 688
+      },
+      {
+        "name": "school_classes",
+        "schemaName": "public",
+        "x": 12,
+        "y": 1456
+      },
+      {
+        "name": "sessions",
+        "schemaName": "public",
+        "x": 1563.73486328125,
+        "y": 12
+      },
+      {
+        "name": "student_profiles",
+        "schemaName": "public",
+        "x": 541.403515625,
+        "y": 1250
+      },
+      {
+        "name": "subjects",
+        "schemaName": "public",
+        "x": 541.403515625,
+        "y": 1520
+      },
+      {
+        "name": "teacher_profiles",
+        "schemaName": "public",
+        "x": 541.403515625,
+        "y": 1790
+      },
+      {
+        "name": "teaching_assignments",
+        "schemaName": "public",
+        "x": 1147.12080078125,
+        "y": 1826
+      },
+      {
+        "name": "users",
+        "schemaName": "public",
+        "x": 1147.12080078125,
+        "y": 1332
+      }
+    ],
     "tableGroupCollapseStates": [],
     "stickyNoteLayouts": [],
     "referencePaths": [],

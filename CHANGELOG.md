@@ -5,6 +5,7 @@
 - Aggiunta scadenze nelle importazioni admin
 - Pannello FAQ dinamico tramite amministrazione
 - Inserito logo VSW
+- Aggiunta gestione slot orari
 
 2026-12-02:
 - Nella pagina admin, le aule sono visualizzate con la sigla come descrizione (es: T_02)
