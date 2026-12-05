@@ -1,7 +1,8 @@
 # TODO
 
 ## Alta priorità (funzionalità critiche)
-- Creazione gruppi di rinforzo. Creazione classe con assegnazione al docente di riferimento, poi assegnazione studente alla classe
+- Migliorare visualizzazione della lista delle ripetizioni create
+- Migliorare pagina assegnazione studente a ripetizione
 - Ottimizzare le pagine per carichi elevati (soprattutto dashboard e pagine studenti)
 - Riabilitare il divieto di comandi distruttivi in produzione su AppServiceProvider.php
 - Funzione per impersonificazione di un utente

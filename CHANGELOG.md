@@ -2,6 +2,7 @@
 
 2026-12-05:
 - Aggiunta gestione ripetizioni delle attività
+- Aggiunta gestione studenti per le ripetizioni delle attività
 
 2026-12-03:
 - Sistemazione home page

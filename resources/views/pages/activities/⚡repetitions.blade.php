@@ -229,11 +229,11 @@ new class extends Component
                     <flux:text>
                         Numero: {{ $repetition->repetition ?? 'Non specificato' }} ·
                         Docente: {{ $repetition->user ? $repetition->user->name.' '.$repetition->user->surname : 'Non assegnato' }} ·
-                        Posti: {{ $repetition->max_students }} ·
-                        Studenti: {{ $repetition->students_count }} · Slot: {{ $repetition->repetition_slots_count }}
+                        Studenti: {{ $repetition->students_count }} / {{ $repetition->max_students }} · Slot: {{ $repetition->repetition_slots_count }}
                     </flux:text>
                 </div>
                 <div class="flex gap-2">
+                    <flux:button :href="route($routePrefix.'.repetitions.students', [$activity, $repetition])" wire:navigate size="sm">Gestisci studenti</flux:button>
                     <flux:button type="button" size="sm" wire:click="edit({{ $repetition->id }})">Modifica</flux:button>
                     <flux:button type="button" size="sm" variant="danger" wire:click="delete({{ $repetition->id }})" wire:confirm="Eliminare questa ripetizione? Non sarà possibile eliminarla se ha studenti o slot collegati.">Elimina</flux:button>
                 </div>

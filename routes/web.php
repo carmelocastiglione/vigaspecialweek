@@ -69,6 +69,7 @@ Route::middleware(['auth', 'verified', 'role:admin'])->prefix('admin')->group(fu
         Route::livewire("/{$prefix}/create", 'pages::activities.create')->defaults('activityType', $type->value)->name("{$prefix}.create");
         Route::livewire("/{$prefix}/{activity}/edit", 'pages::activities.edit')->defaults('activityType', $type->value)->name("{$prefix}.edit");
         Route::livewire("/{$prefix}/{activity}/repetitions", 'pages::activities.repetitions')->defaults('activityType', $type->value)->name("{$prefix}.repetitions");
+        Route::livewire("/{$prefix}/{activity}/repetitions/{repetition}/students", 'pages::activities.repetition-students')->defaults('activityType', $type->value)->name("{$prefix}.repetitions.students");
     }
 
     Route::redirect('/activities', '/admin/enrichment-activities')->name('activities.index');
