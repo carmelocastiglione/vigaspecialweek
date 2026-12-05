@@ -144,6 +144,51 @@
                     </flux:card>
                 </div>
             </section>
+
+            <section aria-labelledby="dashboard-user-activity">
+                <div class="flex items-center gap-3">
+                    <span class="rounded-xl bg-sky-100 p-2.5 text-sky-700 dark:bg-sky-900/40 dark:text-sky-300">
+                        <flux:icon.user-group aria-hidden="true" class="size-5" />
+                    </span>
+                    <div>
+                        <h2 id="dashboard-user-activity" class="text-lg font-semibold tracking-tight text-zinc-900 dark:text-white">Attività degli utenti</h2>
+                        <p class="text-sm text-zinc-500 dark:text-zinc-400">Login recenti e account senza accessi registrati</p>
+                    </div>
+                </div>
+                <flux:card class="mt-4 rounded-3xl border-violet-100 dark:border-zinc-700">
+                    <div class="overflow-x-auto">
+                        <table class="min-w-full divide-y divide-zinc-200 text-sm dark:divide-zinc-700">
+                            <thead>
+                                <tr class="text-left text-xs font-semibold uppercase tracking-wider text-zinc-500 dark:text-zinc-400">
+                                    <th scope="col" class="px-4 py-3">Ruolo</th>
+                                    <th scope="col" class="px-4 py-3 text-right">Ultimi 5 minuti</th>
+                                    <th scope="col" class="px-4 py-3 text-right">Oggi</th>
+                                    <th scope="col" class="px-4 py-3 text-right">Ultimi 7 giorni</th>
+                                    <th scope="col" class="px-4 py-3 text-right">Mai effettuato l'accesso</th>
+                                </tr>
+                            </thead>
+                            <tbody class="divide-y divide-zinc-100 dark:divide-zinc-800">
+                                @forelse ($userActivityByRole as $roleActivity)
+                                    <tr class="text-zinc-700 dark:text-zinc-300">
+                                        <th scope="row" class="whitespace-nowrap px-4 py-3 text-left font-medium text-zinc-900 dark:text-white">
+                                            {{ ['admin' => 'Amministratori', 'teacher' => 'Docenti', 'student' => 'Studenti'][$roleActivity->name] ?? ucfirst($roleActivity->name) }}
+                                        </th>
+                                        <td class="px-4 py-3 text-right tabular-nums">{{ $roleActivity->active_last_five_minutes_count }}</td>
+                                        <td class="px-4 py-3 text-right tabular-nums">{{ $roleActivity->active_today_count }}</td>
+                                        <td class="px-4 py-3 text-right tabular-nums">{{ $roleActivity->active_last_seven_days_count }}</td>
+                                        <td class="px-4 py-3 text-right tabular-nums">{{ $roleActivity->never_logged_in_count }}</td>
+                                    </tr>
+                                @empty
+                                    <tr>
+                                        <td colspan="5" class="px-4 py-4 text-zinc-500 dark:text-zinc-400">Nessun ruolo configurato.</td>
+                                    </tr>
+                                @endforelse
+                            </tbody>
+                        </table>
+                    </div>
+                    <p class="mt-4 text-xs text-zinc-500 dark:text-zinc-400">I conteggi indicano account con un login nel periodo, non sessioni ancora aperte. Gli account preesistenti senza uno storico registrato sono inclusi tra quelli senza accessi.</p>
+                </flux:card>
+            </section>
         @else
             <div class="grid gap-6 lg:grid-cols-2">
                 @role('teacher')

@@ -10,6 +10,8 @@
 - Ottimizzare le pagine per carichi elevati (soprattutto dashboard e pagine studenti)
 - Riabilitare il divieto di comandi distruttivi in produzione su AppServiceProvider.php
 - Funzione per impersonificazione di un utente
+- Mettere un limite agli utenti attivi (campo last_activity in sessions inferiore a 5 minuti?)
+- Implementare registro presenze
 
 ## Media priorità (funzionalità importanti ma non critiche)
 - Aggiungere docente secondario per le ripetizioni e per le assegnazioni ripetizioni/orario
@@ -17,7 +19,11 @@
 - Controllare gli svuotamenti nella pagina import (pare che non funzioni per potenziamenti e forse rinforzi, bloccandoli)
 - Aggiungere pulsante per abilitare/disabilitare il login per gli studenti
 - Abilitare il login degli studenti solo dopo una data
-- Segnalazione errore nel login
+- Segnalazione problemi di accesso al login (nella dashboard?)
+- In dashboard, controllare "avanzamento delle attività": quanti utenti hanno fatto le attività richieste (docenti che hanno inviato i rinforzi, studenti che hanno messo like alle attività, etc)
+- In dashboard, aggiungere quante ripetizioni sono senza aula o slot assegnato
+- Visualizzare in orario, quando assegno le ripetizioni ad uno slot, la lista delle ripetizioni assegnate a quello slot e il totale di posti disponibili
+- Aggiungere attività "cuscinetto" (tipo Help Desk) e una voce tipo "non trovo un'attività adatta"
 
 ## Bassa priorità (funzionalità opzionali o miglioramenti)
 - Aggiungere filtri nelle pagine admin

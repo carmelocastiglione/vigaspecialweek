@@ -66,6 +66,52 @@ it('shows administrators meaningful completeness and interest metrics', function
         ->assertViewHas('topActivities', fn ($activities) => $activities->count() === 1 && $activities->first()->id === $popular->id);
 });
 
+it('shows recent login counts and accounts without recorded logins by role', function () {
+    $this->travelTo(now()->setDate(2026, 12, 5)->setTime(15, 0));
+    $this->seed(RoleAndPermissionSeeder::class);
+    $admin = User::factory()->create(['last_login_at' => now()->subMinute()]);
+    $admin->assignRole('admin');
+
+    $studentRecent = User::factory()->create(['last_login_at' => now()->subMinutes(4)]);
+    $studentRecent->assignRole('student');
+    $studentToday = User::factory()->create(['last_login_at' => now()->subHours(6)]);
+    $studentToday->assignRole('student');
+    $studentThisWeek = User::factory()->create(['last_login_at' => now()->subDays(6)]);
+    $studentThisWeek->assignRole('student');
+    $studentOlder = User::factory()->create(['last_login_at' => now()->subDays(8)]);
+    $studentOlder->assignRole('student');
+    $studentNever = User::factory()->create(['last_login_at' => null]);
+    $studentNever->assignRole('student');
+
+    $teacherThisWeek = User::factory()->create(['last_login_at' => now()->subDays(2)]);
+    $teacherThisWeek->assignRole('teacher');
+    $teacherNever = User::factory()->create(['last_login_at' => null]);
+    $teacherNever->assignRole('teacher');
+
+    $multiRole = User::factory()->create(['last_login_at' => now()->subMinutes(2)]);
+    $multiRole->assignRole('student', 'teacher');
+
+    $this->actingAs($admin)->get(route('dashboard'))
+        ->assertSee('Attività degli utenti')
+        ->assertSeeHtml("Mai effettuato l'accesso")
+        ->assertViewHas('userActivityByRole', function ($roles) {
+            $students = $roles->firstWhere('name', 'student');
+            $teachers = $roles->firstWhere('name', 'teacher');
+            $administrators = $roles->firstWhere('name', 'admin');
+
+            return $students->active_last_five_minutes_count === 2
+                && $students->active_today_count === 3
+                && $students->active_last_seven_days_count === 4
+                && $students->never_logged_in_count === 1
+                && $teachers->active_last_five_minutes_count === 1
+                && $teachers->active_today_count === 1
+                && $teachers->active_last_seven_days_count === 2
+                && $teachers->never_logged_in_count === 1
+                && $administrators->active_last_five_minutes_count === 1
+                && $administrators->never_logged_in_count === 0;
+        });
+});
+
 it('does not expose assignment indicators to an admin without assignment access', function () {
     $this->seed(RoleAndPermissionSeeder::class);
     $admin = User::factory()->create();
@@ -260,7 +306,9 @@ it('shows students only their own favorite activities', function () {
         ->assertSee('Preferita personale')
         ->assertSee('1 attività con il tuo like')
         ->assertDontSee('Preferita altrui')
-        ->assertDontSee('Dati da completare');
+        ->assertDontSee('Dati da completare')
+        ->assertDontSee('Attività degli utenti')
+        ->assertViewMissing('userActivityByRole');
 });
 
 it('links favorite activities to their student details when accessible', function () {

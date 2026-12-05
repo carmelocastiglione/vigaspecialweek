@@ -6,6 +6,7 @@
 - Aggiunta gestione assegnazione ripetizioni a slot orari
 - Aggiunta gestione orario generale
 - Aggiunte icone a tutte le voci del menu laterale
+- Nella dashboard admin, aggiunta sezione utenti attivi
 
 2026-12-03:
 - Sistemazione home page

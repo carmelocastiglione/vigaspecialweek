@@ -10,7 +10,8 @@ test('login screen can be rendered', function () {
 });
 
 test('users can authenticate using the login screen', function () {
-    $user = User::factory()->create();
+    $this->travelTo('2026-12-05 15:10:00');
+    $user = User::factory()->create(['last_login_at' => now()->subDay()]);
 
     $response = $this->post(route('login.store'), [
         'email' => $user->email,
@@ -22,6 +23,7 @@ test('users can authenticate using the login screen', function () {
         ->assertRedirect(route('dashboard', absolute: false));
 
     $this->assertAuthenticated();
+    expect($user->fresh()->last_login_at->toDateTimeString())->toBe(now()->toDateTimeString());
 });
 
 test('users can not authenticate with invalid password', function () {
@@ -35,6 +37,7 @@ test('users can not authenticate with invalid password', function () {
     $response->assertSessionHasErrorsIn('email');
 
     $this->assertGuest();
+    expect($user->fresh()->last_login_at)->toBeNull();
 });
 
 test('users with two factor enabled are redirected to two factor challenge', function () {

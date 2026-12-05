@@ -17,6 +17,7 @@ use App\Models\User;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Support\Facades\DB;
 use Illuminate\View\View;
+use Spatie\Permission\Models\Role;
 
 class DashboardController extends Controller
 {
@@ -68,6 +69,17 @@ class DashboardController extends Controller
             $data['topActivities'] = Activity::query()->has('likedByUsers')->withCount('likedByUsers')
                 ->orderByDesc('liked_by_users_count')->orderBy('title')->orderBy('id')->limit(5)->get();
             $data['recommendationsCount'] = DB::table('recovery_recommendations')->count();
+
+            $lastFiveMinutes = now()->subMinutes(5);
+            $startOfToday = today();
+            $lastSevenDays = now()->subDays(7);
+
+            $data['userActivityByRole'] = Role::query()->withCount([
+                'users as active_last_five_minutes_count' => fn (Builder $query) => $query->where('last_login_at', '>=', $lastFiveMinutes),
+                'users as active_today_count' => fn (Builder $query) => $query->where('last_login_at', '>=', $startOfToday),
+                'users as active_last_seven_days_count' => fn (Builder $query) => $query->where('last_login_at', '>=', $lastSevenDays),
+                'users as never_logged_in_count' => fn (Builder $query) => $query->whereNull('last_login_at'),
+            ])->orderBy('name')->get();
         }
 
         if (! $user->hasRole('admin') && $user->hasRole('teacher')) {
