@@ -26,6 +26,9 @@ new class extends Component
     public ActivityType $activityType;
 
     #[Locked]
+    public bool $embedded = false;
+
+    #[Locked]
     public ?int $editingId = null;
 
     #[Locked]
@@ -48,13 +51,30 @@ new class extends Component
         abort_unless(auth()->user()?->hasRole('admin'), 403);
     }
 
-    public function mount(ActivityType $activityType, Activity $activity, ActivityRepetition $repetition): void
+    public function mount(
+        ActivityType $activityType,
+        Activity $activity,
+        ActivityRepetition $repetition,
+        bool $embedded = false,
+        ?int $initialSlotId = null,
+        ?int $initialClassroomId = null,
+        ?int $initialTeacherId = null,
+        ?int $initialAssignmentId = null,
+    ): void
     {
         abort_unless($activity->activity_type === $activityType && $repetition->activity_id === $activity->id, 404);
         $this->authorize('update', $activity);
         $this->activityType = $activityType;
         $this->activityId = $activity->id;
         $this->repetitionId = $repetition->id;
+        $this->embedded = $embedded;
+        if ($embedded && $initialAssignmentId !== null) {
+            $this->edit($initialAssignmentId);
+        } elseif ($embedded) {
+            $this->scheduleSlotId = $initialSlotId;
+            $this->classroomId = $initialClassroomId;
+            $this->teacherId = $initialTeacherId;
+        }
     }
 
     private function activity(): Activity
@@ -139,6 +159,9 @@ new class extends Component
             $editing = $this->editingId !== null;
             $this->cancelEdit();
             Flux::toast(text: $editing ? 'Orario aggiornato.' : 'Slot assegnato.', variant: 'success');
+            if ($this->embedded) {
+                $this->dispatch('schedule-updated');
+            }
         }
     }
 
@@ -200,6 +223,9 @@ new class extends Component
             $this->cancelEdit();
         }
         Flux::toast(text: 'Slot rimosso dalla ripetizione.', variant: 'success');
+        if ($this->embedded) {
+            $this->dispatch('schedule-updated');
+        }
     }
 
     public function with(): array
@@ -223,7 +249,9 @@ new class extends Component
 ?>
 
 <div class="flex flex-col gap-6">
+    @unless ($embedded)
     <div><flux:link :href="route($routePrefix.'.repetitions', $activity)" wire:navigate>Torna alle ripetizioni</flux:link></div>
+    @endunless
     <div class="space-y-2">
         <flux:heading size="xl" level="1">Gestisci orario</flux:heading>
         <flux:subheading size="lg">{{ $activity->title }} · {{ filled($repetition->name) ? $repetition->name : ($repetition->repetition !== null ? 'Ripetizione '.$repetition->repetition : 'Ripetizione senza nome') }}</flux:subheading>
@@ -264,13 +292,17 @@ new class extends Component
                 @endif
                 <div class="flex gap-2">
                     <flux:button type="submit" variant="primary" wire:loading.attr="disabled" wire:target="save">{{ $editingId === null ? 'Assegna slot' : 'Salva modifiche' }}</flux:button>
-                    @if ($editingId !== null || $warnings !== [])
+                    @if (! $embedded && ($editingId !== null || $warnings !== []))
                         <flux:button type="button" wire:click="cancelEdit">Annulla</flux:button>
+                    @endif
+                    @if ($embedded && $editingId !== null)
+                        <flux:button type="button" variant="danger" wire:click="delete({{ $editingId }})" wire:confirm="Rimuovere lo slot? Anche se il registro è chiuso, saranno eliminati i suoi dati, incluse note e argomento.">Rimuovi</flux:button>
                     @endif
                 </div>
             </form>
         @endif
     </flux:card>
+    @unless ($embedded)
     <flux:card class="space-y-4">
         <flux:heading level="2">Slot assegnati</flux:heading>
         @forelse ($assignments as $day => $dayAssignments)
@@ -295,4 +327,5 @@ new class extends Component
             <flux:text>Nessuno slot assegnato a questa ripetizione.</flux:text>
         @endforelse
     </flux:card>
+    @endunless
 </div>

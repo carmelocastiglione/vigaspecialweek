@@ -1,8 +1,12 @@
 # TODO
 
 ## Alta priorità (funzionalità critiche)
+- Migliorare e controllare funzionamento Orario (magari aggiungere orario studenti)
+- In segnalazione rinforzi, vorrei poter assegnare con un pulsante uno studente ad un corso, senza dover passare per la lista completa delle ripetizioni, facilitando così l'assegnazione rapida (anche in massa)
+- In segnalazione rinforzi, vorrei poter raggruppare gli studenti per corso o anno o materia, facilitando così la gestione delle segnalazioni
 - Migliorare visualizzazione della lista delle ripetizioni create
-- Migliorare pagina assegnazione studente a ripetizione
+- Migliorare pagina assegnazione studente a ripetizione (facilitare la ricerca, la lista è dispersiva, evidenziare gli studenti segnalati (sono già evidenziati nella lista ma dovrebbero almeno comparire in alto), filtrarli per anno/corso)
+- Aggiungere disponibilità docenti
 - Ottimizzare le pagine per carichi elevati (soprattutto dashboard e pagine studenti)
 - Riabilitare il divieto di comandi distruttivi in produzione su AppServiceProvider.php
 - Funzione per impersonificazione di un utente

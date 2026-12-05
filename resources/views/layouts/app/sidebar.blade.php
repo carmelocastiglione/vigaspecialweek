@@ -67,6 +67,9 @@
                         Potenziamenti
                     </flux:sidebar.item>
                     @role('admin')
+                    <flux:sidebar.item icon="calendar-days" :href="route('admin.schedule')" :current="request()->routeIs('admin.schedule')" wire:navigate>
+                        Orario
+                    </flux:sidebar.item>
                     <flux:sidebar.item :href="route('admin.likes')" :current="request()->routeIs('admin.likes')" wire:navigate>
                         Like
                     </flux:sidebar.item>
