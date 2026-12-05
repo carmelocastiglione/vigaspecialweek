@@ -3,6 +3,7 @@
 2026-12-05:
 - Aggiunta gestione ripetizioni delle attività
 - Aggiunta gestione studenti per le ripetizioni delle attività
+- Aggiunta gestione assegnazione ripetizioni a slot orari
 
 2026-12-03:
 - Sistemazione home page

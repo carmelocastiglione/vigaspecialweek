@@ -176,8 +176,8 @@ new class extends Component
             'pluralLabel' => $this->activityType === ActivityType::REMEDIAL ? 'rinforzi' : 'potenziamenti',
             'singularLabel' => $this->activityType === ActivityType::REMEDIAL ? 'rinforzo' : 'potenziamento',
             'repetitions' => $activity->activityRepetitions()
-                ->with('user')
-                ->withCount(['students', 'repetitionSlots'])
+                ->with(['user', 'repetitionSlots.scheduleSlot'])
+                ->withCount('students')
                 ->orderBy('repetition')
                 ->orderBy('id')
                 ->get(),
@@ -229,11 +229,20 @@ new class extends Component
                     <flux:text>
                         Numero: {{ $repetition->repetition ?? 'Non specificato' }} ·
                         Docente: {{ $repetition->user ? $repetition->user->name.' '.$repetition->user->surname : 'Non assegnato' }} ·
-                        Studenti: {{ $repetition->students_count }} / {{ $repetition->max_students }} · Slot: {{ $repetition->repetition_slots_count }}
+                        Studenti: {{ $repetition->students_count }} / {{ $repetition->max_students }}
+                    </flux:text>
+                    <flux:text>
+                        Orario:
+                        @forelse ($repetition->repetitionSlots->sortBy(fn ($assignment) => sprintf('%d-%s', $assignment->scheduleSlot->day_of_week, $assignment->scheduleSlot->start_time)) as $assignment)
+                            {{ $assignment->scheduleSlot->dayName() }} {{ $assignment->scheduleSlot->timeRange() }}{{ $loop->last ? '' : ' ·' }}
+                        @empty
+                            Non assegnato
+                        @endforelse
                     </flux:text>
                 </div>
-                <div class="flex gap-2">
-                    <flux:button :href="route($routePrefix.'.repetitions.students', [$activity, $repetition])" wire:navigate size="sm">Gestisci studenti</flux:button>
+                <div class="flex flex-wrap gap-2">
+                    <flux:button :href="route($routePrefix.'.repetitions.students', [$activity, $repetition])" wire:navigate size="sm" icon="user-group">Gestisci studenti</flux:button>
+                    <flux:button :href="route($routePrefix.'.repetitions.schedule', [$activity, $repetition])" wire:navigate size="sm" icon="calendar-days">Gestisci orario</flux:button>
                     <flux:button type="button" size="sm" wire:click="edit({{ $repetition->id }})">Modifica</flux:button>
                     <flux:button type="button" size="sm" variant="danger" wire:click="delete({{ $repetition->id }})" wire:confirm="Eliminare questa ripetizione? Non sarà possibile eliminarla se ha studenti o slot collegati.">Elimina</flux:button>
                 </div>
