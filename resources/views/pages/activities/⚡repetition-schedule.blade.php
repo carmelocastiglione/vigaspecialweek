@@ -46,6 +46,8 @@ new class extends Component
 
     public ?int $teacherId = null;
 
+    public ?int $secondaryTeacherId = null;
+
     public function boot(): void
     {
         abort_unless(auth()->user()?->hasRole('admin'), 403);
@@ -59,6 +61,7 @@ new class extends Component
         ?int $initialSlotId = null,
         ?int $initialClassroomId = null,
         ?int $initialTeacherId = null,
+        ?int $initialSecondaryTeacherId = null,
         ?int $initialAssignmentId = null,
     ): void
     {
@@ -74,6 +77,7 @@ new class extends Component
             $this->scheduleSlotId = $initialSlotId;
             $this->classroomId = $initialClassroomId;
             $this->teacherId = $initialTeacherId;
+            $this->secondaryTeacherId = $initialSecondaryTeacherId;
         }
     }
 
@@ -94,11 +98,13 @@ new class extends Component
 
     public function edit(int $id): void
     {
-        $assignment = $this->repetition()->repetitionSlots()->findOrFail($id);
+        $repetition = $this->repetition();
+        $assignment = $repetition->repetitionSlots()->findOrFail($id);
         $this->editingId = $assignment->id;
         $this->scheduleSlotId = $assignment->schedule_slot_id;
         $this->classroomId = $assignment->classroom_id;
         $this->teacherId = $assignment->user_id;
+        $this->secondaryTeacherId = $assignment->secondary_user_id;
         $this->formVersion++;
         $this->reset('confirmationHash', 'warnings');
         $this->resetValidation();
@@ -126,7 +132,8 @@ new class extends Component
                 ],
                 'classroomId' => ['nullable', 'integer', Rule::exists('classrooms', 'id')],
                 'teacherId' => ['nullable', 'integer', Rule::exists('users', 'id')->where(fn (Builder $query) => $query->whereIn('id', User::query()->teachers()->select('id')))],
-            ], attributes: ['scheduleSlotId' => 'slot', 'classroomId' => 'aula', 'teacherId' => 'docente']);
+                'secondaryTeacherId' => ['nullable', 'integer', Rule::exists('users', 'id')->where(fn (Builder $query) => $query->whereIn('id', User::query()->teachers()->select('id')))],
+            ], attributes: ['scheduleSlotId' => 'slot', 'classroomId' => 'aula', 'teacherId' => 'docente', 'secondaryTeacherId' => 'secondo docente']);
 
             $slot = ScheduleSlot::query()->findOrFail($validated['scheduleSlotId']);
             $warnings = $this->conflicts($repetition, $slot, $assignment);
@@ -145,7 +152,12 @@ new class extends Component
                 return false;
             }
 
-            $data = ['schedule_slot_id' => $slot->id, 'classroom_id' => $validated['classroomId'], 'user_id' => $validated['teacherId']];
+            $data = [
+                'schedule_slot_id' => $slot->id,
+                'classroom_id' => $validated['classroomId'],
+                'user_id' => $validated['teacherId'],
+                'secondary_user_id' => $validated['secondaryTeacherId'],
+            ];
             if ($assignment) {
                 $assignment->update($data);
             } else {
@@ -168,7 +180,10 @@ new class extends Component
     private function conflicts(ActivityRepetition $repetition, ScheduleSlot $slot, ?ActivityRepetitionSlot $assignment): array
     {
         $studentIds = $repetition->students()->pluck('users.id');
-        $teacherId = $this->teacherId ?? $repetition->user_id;
+        $teacherIds = collect([
+        $this->teacherId ?? $repetition->effectiveTeacher()?->id,
+        $this->secondaryTeacherId ?? $repetition->effectiveSecondaryTeacher()?->id,
+        ])->filter()->unique();
         $warnings = [];
 
         $others = ActivityRepetitionSlot::query()
@@ -177,7 +192,10 @@ new class extends Component
                 ->where('start_time', '<', $slot->end_time)->where('end_time', '>', $slot->start_time))
             ->with([
                 'scheduleSlot',
-                'activityRepetition.activity',
+                'activityRepetition.activity.user',
+                'activityRepetition.activity.secondaryUser',
+                'activityRepetition.user',
+                'activityRepetition.secondaryUser',
                 'activityRepetition.students' => fn ($query) => $query->whereIn('users.id', $studentIds),
             ])
             ->orderBy('id')->get();
@@ -187,7 +205,11 @@ new class extends Component
             if ($this->classroomId !== null && $other->classroom_id === $this->classroomId) {
                 $reasons[] = 'aula';
             }
-            if ($teacherId !== null && ($other->user_id ?? $other->activityRepetition->user_id) === $teacherId) {
+            $otherTeacherIds = [
+                $other->effectiveTeacher()?->id,
+                $other->effectiveSecondaryTeacher()?->id,
+            ];
+            if ($teacherIds->intersect(array_filter($otherTeacherIds))->isNotEmpty()) {
                 $reasons[] = 'docente';
             }
             $students = $other->activityRepetition->students;
@@ -206,8 +228,7 @@ new class extends Component
 
     public function cancelEdit(): void
     {
-        $this->repetition();
-        $this->reset('editingId', 'scheduleSlotId', 'classroomId', 'teacherId', 'confirmationHash', 'warnings');
+        $this->reset('editingId', 'scheduleSlotId', 'classroomId', 'teacherId', 'secondaryTeacherId', 'confirmationHash', 'warnings');
         $this->formVersion++;
         $this->resetValidation();
     }
@@ -231,7 +252,7 @@ new class extends Component
     public function with(): array
     {
         $activity = $this->activity();
-        $repetition = $this->repetition()->load('user');
+        $repetition = $this->repetition()->load(['user', 'secondaryUser', 'activity.user', 'activity.secondaryUser']);
 
         return [
             'activity' => $activity,
@@ -240,7 +261,16 @@ new class extends Component
             'scheduleSlots' => ScheduleSlot::query()->orderBy('day_of_week')->orderBy('start_time')->get(),
             'classrooms' => Classroom::query()->orderBy('description')->get()
                 ->sortBy(fn (Classroom $classroom) => mb_strtolower(filled($classroom->internal_id) ? $classroom->internal_id : $classroom->description)),
-            'assignments' => $repetition->repetitionSlots()->with(['scheduleSlot', 'classroom', 'user'])->get()
+            'assignments' => $repetition->repetitionSlots()->with([
+                'scheduleSlot',
+                'classroom',
+                'user',
+                'secondaryUser',
+                'activityRepetition.user',
+                'activityRepetition.secondaryUser',
+                'activityRepetition.activity.user',
+                'activityRepetition.activity.secondaryUser',
+            ])->get()
                 ->sortBy(fn ($assignment) => sprintf('%d-%s', $assignment->scheduleSlot->day_of_week, $assignment->scheduleSlot->start_time))
                 ->groupBy(fn ($assignment) => $assignment->scheduleSlot->day_of_week),
         ];
@@ -253,9 +283,14 @@ new class extends Component
     <div><flux:link :href="route($routePrefix.'.repetitions', $activity)" wire:navigate>Torna alle ripetizioni</flux:link></div>
     @endunless
     <div class="space-y-2">
+        @php($repetitionTeacher = $repetition->effectiveTeacher())
+        @php($repetitionSecondaryTeacher = $repetition->effectiveSecondaryTeacher())
         <flux:heading size="xl" level="1">Gestisci orario</flux:heading>
         <flux:subheading size="lg">{{ $activity->title }} · {{ filled($repetition->name) ? $repetition->name : ($repetition->repetition !== null ? 'Ripetizione '.$repetition->repetition : 'Ripetizione senza nome') }}</flux:subheading>
-        <flux:text>Docente della ripetizione: {{ $repetition->user ? $repetition->user->name.' '.$repetition->user->surname : 'Non assegnato' }}</flux:text>
+        <flux:text>
+            Docente della ripetizione: {{ $repetitionTeacher ? $repetitionTeacher->name.' '.$repetitionTeacher->surname : 'Non assegnato' }}
+            · Secondo docente: {{ $repetitionSecondaryTeacher ? $repetitionSecondaryTeacher->name.' '.$repetitionSecondaryTeacher->surname : 'Non assegnato' }}
+        </flux:text>
     </div>
     <flux:card class="space-y-4">
         <flux:heading level="2">{{ $editingId === null ? 'Assegna uno slot' : 'Modifica assegnazione' }}</flux:heading>
@@ -263,7 +298,7 @@ new class extends Component
             <flux:text>Nessuno slot disponibile. Configura prima gli slot nelle impostazioni amministrative.</flux:text>
             <flux:link :href="route('settings.admin.slots')" wire:navigate>Configura slot</flux:link>
         @else
-            <form wire:submit="save" class="space-y-4">
+            <form wire:submit="save" class="grid gap-4 sm:grid-cols-2">
                 <flux:select wire:model="scheduleSlotId" label="Slot orario">
                     <flux:select.option value="">Seleziona uno slot</flux:select.option>
                     @foreach ($scheduleSlots as $slot)
@@ -279,10 +314,15 @@ new class extends Component
                 <div>
                     <livewire:user-search-select wire:model="teacherId" label="Docente dello slot (facoltativo)" :teachers-only="true" :key="'schedule-teacher-'.$formVersion" />
                     <flux:error name="teacherId" />
-                    <flux:description>Se non specificato, viene usato il docente della ripetizione.</flux:description>
+                    <flux:description>Se lasci vuoto, viene ereditato dalla ripetizione o dall'attività: {{ $repetitionTeacher ? $repetitionTeacher->name.' '.$repetitionTeacher->surname : 'nessun docente assegnato' }}.</flux:description>
+                </div>
+                <div>
+                    <livewire:user-search-select wire:model="secondaryTeacherId" label="Secondo docente dello slot (facoltativo)" :teachers-only="true" :key="'schedule-secondary-teacher-'.$formVersion" />
+                    <flux:error name="secondaryTeacherId" />
+                    <flux:description>Se lasci vuoto, viene ereditato dalla ripetizione o dall'attività: {{ $repetitionSecondaryTeacher ? $repetitionSecondaryTeacher->name.' '.$repetitionSecondaryTeacher->surname : 'nessun secondo docente assegnato' }}.</flux:description>
                 </div>
                 @if ($warnings !== [])
-                    <div class="space-y-2 rounded-lg border border-amber-400 p-4">
+                    <div class="space-y-2 rounded-lg border border-amber-400 p-4 sm:col-span-2">
                         <flux:heading>Conferma necessaria</flux:heading>
                         @foreach ($warnings as $warning)
                             <flux:text wire:key="warning-{{ $loop->index }}">{{ $warning }}</flux:text>
@@ -290,7 +330,7 @@ new class extends Component
                         <flux:button type="button" variant="primary" wire:click="confirmSave" wire:loading.attr="disabled" wire:target="confirmSave">Conferma e salva</flux:button>
                     </div>
                 @endif
-                <div class="flex gap-2">
+                <div class="flex flex-wrap gap-2 sm:col-span-2">
                     <flux:button type="submit" variant="primary" wire:loading.attr="disabled" wire:target="save">{{ $editingId === null ? 'Assegna slot' : 'Salva modifiche' }}</flux:button>
                     @if (! $embedded && ($editingId !== null || $warnings !== []))
                         <flux:button type="button" wire:click="cancelEdit">Annulla</flux:button>
@@ -306,23 +346,45 @@ new class extends Component
     <flux:card class="space-y-4">
         <flux:heading level="2">Slot assegnati</flux:heading>
         @forelse ($assignments as $day => $dayAssignments)
-            <div wire:key="day-{{ $day }}" class="space-y-3 border-t border-zinc-200 pt-4 dark:border-zinc-700">
+            <section wire:key="day-{{ $day }}" class="space-y-3 border-t border-zinc-200 pt-4 dark:border-zinc-700">
                 <flux:heading>{{ ScheduleSlot::DAYS[$day] }}</flux:heading>
-                @foreach ($dayAssignments as $assignment)
-                    <div wire:key="assignment-{{ $assignment->id }}" class="flex flex-wrap items-center justify-between gap-3">
-                        <div>
-                            <flux:text>Slot {{ $assignment->scheduleSlot->slot_number }} · {{ $assignment->scheduleSlot->timeRange() }} · Aula: {{ $assignment->classroom?->description ?? 'Non assegnata' }}{{ filled($assignment->classroom?->internal_id) ? ' ('.$assignment->classroom->internal_id.')' : '' }} · Docente: {{ ($assignment->user ?? $repetition->user) ? ($assignment->user ?? $repetition->user)->name.' '.($assignment->user ?? $repetition->user)->surname : 'Non assegnato' }}</flux:text>
-                            @if ($assignment->registered_at)
-                                <flux:badge size="sm" color="amber">Registro chiuso</flux:badge>
-                            @endif
-                        </div>
-                        <div class="flex gap-2">
-                            <flux:button type="button" size="sm" wire:click="edit({{ $assignment->id }})">Modifica</flux:button>
-                            <flux:button type="button" size="sm" variant="danger" wire:click="delete({{ $assignment->id }})" wire:confirm="Rimuovere lo slot? Anche se il registro è chiuso, saranno eliminati i suoi dati, incluse note e argomento." wire:loading.attr="disabled" wire:target="delete({{ $assignment->id }})">Rimuovi</flux:button>
-                        </div>
-                    </div>
-                @endforeach
-            </div>
+                <div class="space-y-3">
+                    @foreach ($dayAssignments as $assignment)
+                        @php($slotPrimaryTeacher = $assignment->effectiveTeacher())
+                        @php($slotSecondaryTeacher = $assignment->effectiveSecondaryTeacher())
+                        <article wire:key="assignment-{{ $assignment->id }}" class="rounded-xl border border-zinc-200 p-4 dark:border-zinc-700">
+                            <div class="flex flex-wrap items-start justify-between gap-4">
+                                <div class="min-w-0 flex-1">
+                                    <div class="flex flex-wrap items-center gap-2">
+                                        <flux:heading size="sm">Slot {{ $assignment->scheduleSlot->slot_number }} · {{ $assignment->scheduleSlot->timeRange() }}</flux:heading>
+                                        @if ($assignment->registered_at)
+                                            <flux:badge size="sm" color="amber">Registro chiuso</flux:badge>
+                                        @endif
+                                    </div>
+                                    <dl class="mt-3 grid gap-x-6 gap-y-3 sm:grid-cols-2 lg:grid-cols-3">
+                                        <div>
+                                            <dt class="text-sm text-zinc-500 dark:text-zinc-400">Aula</dt>
+                                            <dd class="font-medium">{{ $assignment->classroom?->description ?? 'Non assegnata' }}{{ filled($assignment->classroom?->internal_id) ? ' ('.$assignment->classroom->internal_id.')' : '' }}</dd>
+                                        </div>
+                                        <div>
+                                            <dt class="text-sm text-zinc-500 dark:text-zinc-400">Docente</dt>
+                                            <dd class="font-medium">{{ $slotPrimaryTeacher ? $slotPrimaryTeacher->name.' '.$slotPrimaryTeacher->surname : 'Non assegnato' }}</dd>
+                                        </div>
+                                        <div>
+                                            <dt class="text-sm text-zinc-500 dark:text-zinc-400">Secondo docente</dt>
+                                            <dd class="font-medium">{{ $slotSecondaryTeacher ? $slotSecondaryTeacher->name.' '.$slotSecondaryTeacher->surname : 'Non assegnato' }}</dd>
+                                        </div>
+                                    </dl>
+                                </div>
+                                <div class="flex gap-2">
+                                    <flux:button type="button" size="sm" wire:click="edit({{ $assignment->id }})">Modifica</flux:button>
+                                    <flux:button type="button" size="sm" variant="danger" wire:click="delete({{ $assignment->id }})" wire:confirm="Rimuovere lo slot? Anche se il registro è chiuso, saranno eliminati i suoi dati, incluse note e argomento." wire:loading.attr="disabled" wire:target="delete({{ $assignment->id }})">Rimuovi</flux:button>
+                                </div>
+                            </div>
+                        </article>
+                    @endforeach
+                </div>
+            </section>
         @empty
             <flux:text>Nessuno slot assegnato a questa ripetizione.</flux:text>
         @endforelse

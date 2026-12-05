@@ -14,11 +14,12 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
  * @property int $id
  * @property int $activity_id
  * @property int|null $user_id
+ * @property int|null $secondary_user_id
  * @property int|null $repetition Numero progressivo della ripetizione dell'attività
  * @property string|null $name
  * @property int $max_students
  */
-#[Fillable(['activity_id', 'user_id', 'repetition', 'name', 'max_students'])]
+#[Fillable(['activity_id', 'user_id', 'secondary_user_id', 'repetition', 'name', 'max_students'])]
 class ActivityRepetition extends Model
 {
     /** @use HasFactory<ActivityRepetitionFactory> */
@@ -45,6 +46,22 @@ class ActivityRepetition extends Model
     public function user(): BelongsTo
     {
         return $this->belongsTo(User::class);
+    }
+
+    /** @return BelongsTo<User, $this> */
+    public function secondaryUser(): BelongsTo
+    {
+        return $this->belongsTo(User::class, 'secondary_user_id');
+    }
+
+    public function effectiveTeacher(): ?User
+    {
+        return $this->user ?? $this->activity->user;
+    }
+
+    public function effectiveSecondaryTeacher(): ?User
+    {
+        return $this->secondaryUser ?? $this->activity->secondaryUser;
     }
 
     /** @return HasMany<ActivityRepetitionSlot, $this> */

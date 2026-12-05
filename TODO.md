@@ -1,7 +1,7 @@
 # TODO
 
 ## Alta priorità (funzionalità critiche)
-- Aggiungere docente secondario per le ripetizioni e per le assegnazioni ripetizioni/orario
+- Mettere un limite agli utenti attivi (campo last_activity in sessions inferiore a 10 minuti?)
 - Migliorare pagina assegnazione studente a ripetizione (facilitare la ricerca, la lista è dispersiva, evidenziare gli studenti segnalati (sono già evidenziati nella lista ma dovrebbero almeno comparire in alto), filtrarli per anno/corso)
 - Migliorare e controllare funzionamento Orario (magari aggiungere orario studenti)
 - Orario nella pagina studenti
@@ -10,7 +10,6 @@
 - Ottimizzare le pagine per carichi elevati (soprattutto dashboard e pagine studenti)
 - Riabilitare il divieto di comandi distruttivi in produzione su AppServiceProvider.php
 - Funzione per impersonificazione di un utente
-- Mettere un limite agli utenti attivi (campo last_activity in sessions inferiore a 5 minuti?)
 - Implementare registro presenze
 
 ## Media priorità (funzionalità importanti ma non critiche)
@@ -26,7 +25,6 @@
 - Aggiungere attività "cuscinetto" (tipo Help Desk) e una voce tipo "non trovo un'attività adatta"
 
 ## Bassa priorità (funzionalità opzionali o miglioramenti)
-- Migliorare visualizzazione della lista delle ripetizioni create
 - In segnalazione rinforzi, vorrei poter raggruppare gli studenti per corso o anno o materia, facilitando così la gestione delle segnalazioni
 - Aggiungere filtri nelle pagine admin
 - Pagina dei permessi utente

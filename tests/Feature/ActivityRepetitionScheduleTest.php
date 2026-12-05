@@ -20,8 +20,14 @@ beforeEach(function () {
 it('manages and displays scheduled slots for both activity types', function (ActivityType $type, string $prefix) {
     $teacher = User::factory()->create(['name' => 'Laura', 'surname' => 'Verdi']);
     $teacher->assignRole('teacher');
+    $secondaryTeacher = User::factory()->create(['name' => 'Paolo', 'surname' => 'Neri']);
+    $secondaryTeacher->assignRole('teacher');
     $activity = Activity::factory()->create(['activity_type' => $type, 'title' => 'Attività scelta']);
-    $repetition = ActivityRepetition::factory()->create(['activity_id' => $activity->id, 'user_id' => $teacher->id]);
+    $repetition = ActivityRepetition::factory()->create([
+        'activity_id' => $activity->id,
+        'user_id' => $teacher->id,
+        'secondary_user_id' => $secondaryTeacher->id,
+    ]);
     $room = Classroom::create(['description' => 'Aula A']);
     $slot = ScheduleSlot::factory()->create(['day_of_week' => 1, 'slot_number' => 1, 'start_time' => '09:00:00', 'end_time' => '10:00:00']);
     $second = ScheduleSlot::factory()->create(['day_of_week' => 2, 'slot_number' => 1, 'start_time' => '11:00:00', 'end_time' => '12:00:00']);
@@ -33,13 +39,27 @@ it('manages and displays scheduled slots for both activity types', function (Act
 
     $component = Livewire::actingAs($this->admin)->test('pages::activities.repetition-schedule', [
         'activityType' => $type, 'activity' => $activity, 'repetition' => $repetition,
-    ])->set('scheduleSlotId', $slot->id)->set('classroomId', $room->id)->call('save')->assertHasNoErrors()
-        ->assertSee('Aula A')->assertSee('Laura Verdi');
+    ])->assertSet('teacherId', null)->assertSet('secondaryTeacherId', null)
+        ->set('scheduleSlotId', $slot->id)->set('classroomId', $room->id)->call('save')->assertHasNoErrors()
+        ->assertSee('Aula A')->assertSee('Laura Verdi')->assertSee('Paolo Neri');
     $assignment = $repetition->repetitionSlots()->firstOrFail();
-    $this->assertDatabaseHas('activity_repetition_slots', ['id' => $assignment->id, 'schedule_slot_id' => $slot->id, 'classroom_id' => $room->id, 'user_id' => null]);
+    $this->assertDatabaseHas('activity_repetition_slots', [
+        'id' => $assignment->id,
+        'schedule_slot_id' => $slot->id,
+        'classroom_id' => $room->id,
+        'user_id' => null,
+        'secondary_user_id' => null,
+    ]);
+    expect($assignment->effectiveTeacher()->is($teacher))->toBeTrue()
+        ->and($assignment->effectiveSecondaryTeacher()->is($secondaryTeacher))->toBeTrue();
     $this->get(route($prefix.'.repetitions', $activity))->assertSee('Lunedì')->assertSee('09:00–10:00');
     $component->call('edit', $assignment->id)->set('scheduleSlotId', $second->id)->set('teacherId', $teacher->id)->call('save')->assertHasNoErrors();
-    $this->assertDatabaseHas('activity_repetition_slots', ['id' => $assignment->id, 'schedule_slot_id' => $second->id, 'user_id' => $teacher->id]);
+    $this->assertDatabaseHas('activity_repetition_slots', [
+        'id' => $assignment->id,
+        'schedule_slot_id' => $second->id,
+        'user_id' => $teacher->id,
+        'secondary_user_id' => null,
+    ]);
     $component->call('delete', $assignment->id);
     $this->assertModelMissing($assignment);
 })->with([
@@ -58,6 +78,71 @@ it('shows classroom descriptions and optional internal identifiers in the assign
     $this->actingAs($this->admin)->get(route('remedial-activities.repetitions.schedule', [$activity, $repetition]))
         ->assertOk()->assertSee('Descrizione con codice (A-101)')->assertSee('Aula senza codice')->assertSee('Aula con codice vuoto')
         ->assertDontSee('Aula senza codice (')->assertDontSee('Aula con codice vuoto (');
+});
+
+it('inherits activity and repetition teachers until an override is saved', function () {
+    $activityTeacher = User::factory()->create();
+    $activityTeacher->assignRole('teacher');
+    $activitySecondaryTeacher = User::factory()->create();
+    $activitySecondaryTeacher->assignRole('teacher');
+    $updatedActivityTeacher = User::factory()->create();
+    $updatedActivityTeacher->assignRole('teacher');
+    $updatedActivitySecondaryTeacher = User::factory()->create();
+    $updatedActivitySecondaryTeacher->assignRole('teacher');
+    $repetitionTeacher = User::factory()->create();
+    $repetitionTeacher->assignRole('teacher');
+    $repetitionSecondaryTeacher = User::factory()->create();
+    $repetitionSecondaryTeacher->assignRole('teacher');
+    $slotTeacher = User::factory()->create();
+    $slotTeacher->assignRole('teacher');
+    $slotSecondaryTeacher = User::factory()->create();
+    $slotSecondaryTeacher->assignRole('teacher');
+
+    $activity = Activity::factory()->create([
+        'activity_type' => ActivityType::REMEDIAL,
+        'user_id' => $activityTeacher->id,
+        'secondary_user_id' => $activitySecondaryTeacher->id,
+    ]);
+    $repetition = ActivityRepetition::factory()->create([
+        'activity_id' => $activity->id,
+        'user_id' => null,
+        'secondary_user_id' => null,
+    ]);
+    $assignment = ActivityRepetitionSlot::factory()->create([
+        'activity_repetition_id' => $repetition->id,
+        'user_id' => null,
+        'secondary_user_id' => null,
+    ]);
+
+    expect($assignment->effectiveTeacher()->is($activityTeacher))->toBeTrue()
+        ->and($assignment->effectiveSecondaryTeacher()->is($activitySecondaryTeacher))->toBeTrue();
+
+    $activity->update([
+        'user_id' => $updatedActivityTeacher->id,
+        'secondary_user_id' => $updatedActivitySecondaryTeacher->id,
+    ]);
+    $repetition->refresh();
+    $assignment->refresh();
+
+    expect($assignment->effectiveTeacher()->is($updatedActivityTeacher))->toBeTrue()
+        ->and($assignment->effectiveSecondaryTeacher()->is($updatedActivitySecondaryTeacher))->toBeTrue();
+
+    $repetition->update([
+        'user_id' => $repetitionTeacher->id,
+        'secondary_user_id' => $repetitionSecondaryTeacher->id,
+    ]);
+    $assignment->refresh();
+
+    expect($assignment->effectiveTeacher()->is($repetitionTeacher))->toBeTrue()
+        ->and($assignment->effectiveSecondaryTeacher()->is($repetitionSecondaryTeacher))->toBeTrue();
+
+    $assignment->update([
+        'user_id' => $slotTeacher->id,
+        'secondary_user_id' => $slotSecondaryTeacher->id,
+    ]);
+
+    expect($assignment->fresh()->effectiveTeacher()->is($slotTeacher))->toBeTrue()
+        ->and($assignment->fresh()->effectiveSecondaryTeacher()->is($slotSecondaryTeacher))->toBeTrue();
 });
 
 it('orders classroom options by internal identifier or description when missing', function () {
@@ -87,19 +172,32 @@ it('shows classroom descriptions and optional internal identifiers in assigned s
     }
 
     $this->actingAs($this->admin)->get(route('remedial-activities.repetitions.schedule', [$activity, $repetition]))
-        ->assertOk()->assertSee('Aula: Descrizione con codice (A-101)')->assertSee('Aula: Aula senza codice')
-        ->assertSee('Aula: Non assegnata')->assertDontSee('Aula: Aula senza codice (');
+        ->assertOk()->assertSee('Descrizione con codice (A-101)')->assertSee('Aula senza codice')
+        ->assertSee('Non assegnata')->assertDontSee('Aula senza codice (');
 });
 
 it('requires confirmation of overlapping room, effective teacher and students and rechecks changes', function () {
     $teacher = User::factory()->create();
     $teacher->assignRole('teacher');
+    $secondaryTeacher = User::factory()->create();
+    $secondaryTeacher->assignRole('teacher');
+    $otherPrimaryTeacher = User::factory()->create();
+    $otherPrimaryTeacher->assignRole('teacher');
     $student = User::factory()->create(['name' => 'Mario', 'surname' => 'Rossi']);
     $room = Classroom::create(['description' => 'Aula A']);
-    $activity = Activity::factory()->create(['activity_type' => ActivityType::REMEDIAL]);
-    $repetition = ActivityRepetition::factory()->create(['activity_id' => $activity->id, 'user_id' => $teacher->id]);
+    $activity = Activity::factory()->create([
+        'activity_type' => ActivityType::REMEDIAL,
+        'user_id' => $teacher->id,
+        'secondary_user_id' => $secondaryTeacher->id,
+    ]);
+    $repetition = ActivityRepetition::factory()->create([
+        'activity_id' => $activity->id,
+    ]);
     $repetition->students()->attach($student);
-    $other = ActivityRepetition::factory()->create(['user_id' => $teacher->id]);
+    $other = ActivityRepetition::factory()->create([
+        'user_id' => $otherPrimaryTeacher->id,
+        'secondary_user_id' => $secondaryTeacher->id,
+    ]);
     $other->students()->attach($student);
     $slot = ScheduleSlot::factory()->create(['day_of_week' => 1, 'start_time' => '09:00:00', 'end_time' => '10:00:00']);
     $overlap = ScheduleSlot::factory()->create(['day_of_week' => 1, 'start_time' => '09:30:00', 'end_time' => '10:30:00']);
@@ -111,8 +209,12 @@ it('requires confirmation of overlapping room, effective teacher and students an
         ->assertSee('Conferma necessaria')->assertSee('aula')->assertSee('docente')->assertSee('Rossi Mario');
     expect($repetition->repetitionSlots()->count())->toBe(0);
 
-    $otherTeacher = User::factory()->create();
-    $existing->update(['user_id' => $otherTeacher->id]);
+    $replacementPrimaryTeacher = User::factory()->create();
+    $replacementSecondaryTeacher = User::factory()->create();
+    $existing->update([
+        'user_id' => $replacementPrimaryTeacher->id,
+        'secondary_user_id' => $replacementSecondaryTeacher->id,
+    ]);
     $component->call('confirmSave')->assertSee('Conferma necessaria');
     expect($repetition->repetitionSlots()->count())->toBe(0);
     $component->call('confirmSave')->assertHasNoErrors();

@@ -64,9 +64,29 @@ new class extends Component
     {
         return ActivityRepetitionSlot::query()
             ->whereHas('activityRepetition.activity', fn (Builder $query) => $query->whereIn('activity_type', [ActivityType::REMEDIAL->value, ActivityType::ENRICHMENT->value]))
-            ->when($this->view === 'teachers', fn (Builder $query) => $query->where(fn (Builder $query) => $query
-                ->where('user_id', $this->selectedId)
-                ->orWhere(fn (Builder $query) => $query->whereNull('user_id')->whereHas('activityRepetition', fn (Builder $query) => $query->where('user_id', $this->selectedId)))))
+            ->when($this->view === 'teachers', function (Builder $query): void {
+                $teacherId = $this->selectedId;
+                $query->where(function (Builder $query) use ($teacherId): void {
+                    $query->where('user_id', $teacherId)
+                        ->orWhere('secondary_user_id', $teacherId)
+                        ->orWhere(function (Builder $query) use ($teacherId): void {
+                            $query->whereNull('user_id')->whereHas('activityRepetition', function (Builder $query) use ($teacherId): void {
+                                $query->where('user_id', $teacherId)
+                                    ->orWhere(function (Builder $query) use ($teacherId): void {
+                                        $query->whereNull('user_id')->whereHas('activity', fn (Builder $query) => $query->where('user_id', $teacherId));
+                                    });
+                            });
+                        })
+                        ->orWhere(function (Builder $query) use ($teacherId): void {
+                            $query->whereNull('secondary_user_id')->whereHas('activityRepetition', function (Builder $query) use ($teacherId): void {
+                                $query->where('secondary_user_id', $teacherId)
+                                    ->orWhere(function (Builder $query) use ($teacherId): void {
+                                        $query->whereNull('secondary_user_id')->whereHas('activity', fn (Builder $query) => $query->where('secondary_user_id', $teacherId));
+                                    });
+                            });
+                        });
+                });
+            })
             ->when($this->view === 'classrooms', fn (Builder $query) => $query->where('classroom_id', $this->selectedId))
             ->when($this->view === 'repetitions', fn (Builder $query) => $query->where('activity_repetition_id', $this->selectedId));
     }
@@ -115,7 +135,7 @@ new class extends Component
         $scheduleSlots = ScheduleSlot::query()->orderBy('slot_number')->orderBy('day_of_week')->get();
         $repetitions = ActivityRepetition::query()
             ->whereHas('activity', fn (Builder $query) => $query->whereIn('activity_type', [ActivityType::REMEDIAL->value, ActivityType::ENRICHMENT->value]))
-            ->with('activity')->get()
+            ->with(['activity.user', 'activity.secondaryUser', 'user', 'secondaryUser'])->get()
             ->sortBy(fn (ActivityRepetition $repetition) => mb_strtolower($repetition->activity->title))
             ->values();
         $editorRepetition = $this->editorSlotId !== null && $this->editorRepetitionId !== null
@@ -129,7 +149,7 @@ new class extends Component
             'repetitions' => $repetitions,
             'slotsByNumber' => $scheduleSlots->groupBy('slot_number'),
             'days' => ScheduleSlot::DAYS,
-            'assignmentsBySlot' => $resource ? $this->assignments()->with(['activityRepetition.activity', 'activityRepetition.user', 'user', 'classroom'])->orderBy('id')->get()->groupBy('schedule_slot_id') : collect(),
+            'assignmentsBySlot' => $resource ? $this->assignments()->with(['activityRepetition.activity.user', 'activityRepetition.activity.secondaryUser', 'activityRepetition.user', 'activityRepetition.secondaryUser', 'user', 'secondaryUser', 'classroom'])->orderBy('id')->get()->groupBy('schedule_slot_id') : collect(),
             'editorRepetition' => $editorRepetition,
         ];
     }
@@ -198,10 +218,12 @@ new class extends Component
                                         <div class="flex flex-col gap-2">
                                             <flux:text>{{ $slot->timeRange() }}</flux:text>
                                             @foreach ($assignmentsBySlot->get($slot->id, collect()) as $assignment)
+                                                @php($primaryTeacher = $assignment->effectiveTeacher())
+                                                @php($secondaryTeacher = $assignment->effectiveSecondaryTeacher())
                                                 <button type="button" wire:key="assignment-{{ $assignment->id }}" wire:click="openAssignment({{ $assignment->id }})" class="rounded border border-violet-300 p-2 text-left hover:bg-violet-50 dark:border-violet-700 dark:hover:bg-violet-950">
                                                     <span class="block font-medium">{{ $assignment->activityRepetition->activity->title }}</span>
                                                     <span class="block">{{ $assignment->activityRepetition->name ?: ($assignment->activityRepetition->repetition !== null ? 'Ripetizione '.$assignment->activityRepetition->repetition : 'Ripetizione senza nome') }}</span>
-                                                    <span class="block">Docente: {{ ($assignment->user ?? $assignment->activityRepetition->user) ? ($assignment->user ?? $assignment->activityRepetition->user)->surname.' '.($assignment->user ?? $assignment->activityRepetition->user)->name : 'Non assegnato' }}</span>
+                                                    <span class="block">Docenti: {{ $primaryTeacher ? $primaryTeacher->surname.' '.$primaryTeacher->name : 'Non assegnato' }} · {{ $secondaryTeacher ? $secondaryTeacher->surname.' '.$secondaryTeacher->name : 'Nessun secondo docente' }}</span>
                                                     <span class="block">Aula: {{ $assignment->classroom?->description ?? 'Non assegnata' }}{{ filled($assignment->classroom?->internal_id) ? ' ('.$assignment->classroom->internal_id.')' : '' }}</span>
                                                     @if ($assignment->registered_at)<span class="block">Registro chiuso</span>@endif
                                                 </button>
@@ -244,7 +266,7 @@ new class extends Component
                     :initial-slot-id="$editorSlotId"
                     :initial-assignment-id="$editorAssignmentId"
                     :initial-classroom-id="$view === 'classrooms' ? $selectedId : null"
-                    :initial-teacher-id="$view === 'teachers' ? $selectedId : null"
+                    :initial-teacher-id="$view === 'teachers' && $editorRepetition->effectiveTeacher()?->id !== $selectedId && $editorRepetition->effectiveSecondaryTeacher()?->id !== $selectedId ? $selectedId : null"
                     :key="'board-editor-'.$editorVersion.'-'.$editorRepetition->id"
                 />
             @elseif ($editorRepetitionId !== null)

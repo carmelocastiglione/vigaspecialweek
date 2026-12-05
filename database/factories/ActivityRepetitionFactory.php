@@ -21,6 +21,7 @@ class ActivityRepetitionFactory extends Factory
         return [
             'activity_id' => Activity::factory(),
             'user_id' => null,
+            'secondary_user_id' => null,
             'repetition' => null,
             'name' => null,
             'max_students' => 20,

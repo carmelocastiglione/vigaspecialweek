@@ -8,6 +8,7 @@
 - Aggiunte icone a tutte le voci del menu laterale
 - Nella dashboard admin, aggiunta sezione utenti attivi
 - Assegnazione studenti ai rinforzi nella pagina di amministrazione "Segnalazione rinforzi"
+- Aggiunta possibilità di inserire un docente secondario per le ripetizioni e per le assegnazioni ripetizioni/orario
 
 2026-12-03:
 - Sistemazione home page

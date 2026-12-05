@@ -396,7 +396,7 @@ new class extends Component
                 $studentUserIdsToAssign = $studentProfilesToAssign->pluck('user_id');
                 $availableRepetitions = $this->compatibleRepetitions($assignment, $firstStudentToAssign)
                     ->whereDoesntHave('students', fn (Builder $query) => $query->whereIn('users.id', $studentUserIdsToAssign))
-                    ->with(['activity.remedialActivity.subject', 'activity.user', 'user', 'repetitionSlots.scheduleSlot'])
+                    ->with(['activity.remedialActivity.subject', 'activity.user', 'activity.secondaryUser', 'user', 'secondaryUser', 'repetitionSlots.scheduleSlot'])
                     ->withCount('students')
                     ->orderBy('activity_id')
                     ->orderBy('repetition')
@@ -573,7 +573,8 @@ new class extends Component
             @else
                 <div class="space-y-3" role="radiogroup" aria-label="Ripetizioni compatibili">
                     @foreach ($availableRepetitions as $repetition)
-                        @php($repetitionTeacher = $repetition->user ?? $repetition->activity->user)
+                        @php($repetitionTeacher = $repetition->effectiveTeacher())
+                        @php($repetitionSecondaryTeacher = $repetition->effectiveSecondaryTeacher())
                         <label wire:key="quick-repetition-{{ $repetition->id }}" class="flex cursor-pointer gap-3 rounded-xl border border-zinc-200 p-4 hover:bg-zinc-50 dark:border-zinc-700 dark:hover:bg-zinc-800">
                             <input type="radio" wire:model="repetitionToAssign" value="{{ $repetition->id }}" class="mt-1 size-4 shrink-0 accent-violet-600">
                             <span class="min-w-0 flex-1 space-y-1">
@@ -591,6 +592,7 @@ new class extends Component
                                 </span>
                                 <span class="block text-sm text-zinc-600 dark:text-zinc-300">
                                     Docente: {{ $repetitionTeacher ? $repetitionTeacher->surname.' '.$repetitionTeacher->name : 'Non assegnato' }}
+                                    · Secondo docente: {{ $repetitionSecondaryTeacher ? $repetitionSecondaryTeacher->surname.' '.$repetitionSecondaryTeacher->name : 'Non assegnato' }}
                                     · Anno: {{ $repetition->activity->remedialActivity?->year ?? 'Tutti' }}
                                 </span>
                                 <span class="block text-sm text-zinc-500 dark:text-zinc-400">

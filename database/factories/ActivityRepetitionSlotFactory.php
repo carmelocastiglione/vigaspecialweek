@@ -24,6 +24,7 @@ class ActivityRepetitionSlotFactory extends Factory
             'schedule_slot_id' => ScheduleSlot::factory(),
             'classroom_id' => null,
             'user_id' => null,
+            'secondary_user_id' => null,
             'note' => null,
             'topic' => null,
             'registered_at' => null,

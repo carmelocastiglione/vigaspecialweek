@@ -221,10 +221,14 @@ it('assigns a recommended student to a compatible repetition from the recommenda
     $student = StudentProfile::factory()->create(['school_class_id' => $schoolClass->id]);
     $assignment->recommendedStudents()->attach($student->id);
 
+    $teacher = User::factory()->create(['name' => 'Mario', 'surname' => 'Rossi']);
+    $secondaryTeacher = User::factory()->create(['name' => 'Lucia', 'surname' => 'Bianchi']);
     $activity = Activity::factory()->create([
         'activity_type' => ActivityType::REMEDIAL,
         'title' => 'Rinforzo compatibile',
         'track_group' => TrackGroup::TRIENNIO,
+        'user_id' => $teacher->id,
+        'secondary_user_id' => $secondaryTeacher->id,
     ]);
     RemedialActivity::factory()->create([
         'activity_id' => $activity->id,
@@ -248,6 +252,7 @@ it('assigns a recommended student to a compatible repetition from the recommenda
         ->assertSee('Assegna a un corso')
         ->assertSee('Rinforzo compatibile')
         ->assertSee('Gruppo A')
+        ->assertSee('Secondo docente: Bianchi Lucia')
         ->assertSee('Capienza raggiunta')
         ->call('assignStudentToRepetition')
         ->assertHasNoErrors()

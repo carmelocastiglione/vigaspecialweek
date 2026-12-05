@@ -112,7 +112,7 @@ new class extends Component
     public function with(): array
     {
         $activity = $this->activity()->load('remedialActivity');
-        $repetition = $this->repetition()->load('user');
+        $repetition = $this->repetition()->load(['user', 'secondaryUser', 'activity.user', 'activity.secondaryUser']);
         $subjectId = $this->activityType === ActivityType::REMEDIAL ? $activity->remedialActivity?->subject_id : null;
         $recommendation = fn (Builder $query) => $query->whereHas('recommendingAssignments', fn (Builder $query) => $query->where('subject_id', $subjectId));
 
@@ -157,12 +157,15 @@ new class extends Component
     </div>
 
     <div class="space-y-2">
+        @php($repetitionTeacher = $repetition->effectiveTeacher())
+        @php($repetitionSecondaryTeacher = $repetition->effectiveSecondaryTeacher())
         <flux:heading size="xl" level="1">Gestisci studenti</flux:heading>
         <flux:subheading size="lg">
             {{ $activity->title }} · {{ filled($repetition->name) ? $repetition->name : ($repetition->repetition !== null ? 'Ripetizione '.$repetition->repetition : 'Ripetizione senza nome') }}
         </flux:subheading>
         <flux:text>
-            Docente: {{ $repetition->user ? $repetition->user->name.' '.$repetition->user->surname : 'Non assegnato' }} ·
+            Docente: {{ $repetitionTeacher ? $repetitionTeacher->name.' '.$repetitionTeacher->surname : 'Non assegnato' }} ·
+            Secondo docente: {{ $repetitionSecondaryTeacher ? $repetitionSecondaryTeacher->name.' '.$repetitionSecondaryTeacher->surname : 'Non assegnato' }} ·
             Studenti: {{ $students->total() }} / {{ $repetition->max_students }} ·
             Posti disponibili: {{ max(0, $repetition->max_students - $students->total()) }}
         </flux:text>

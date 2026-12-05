@@ -40,23 +40,30 @@ it('links to and displays only repetitions of the selected remedial activity', f
         ->assertSet('name', 'Gruppo A');
 });
 
-it('prefills the activity teacher and advances the number after creation', function () {
+it('keeps repetition teacher overrides empty and advances the number after creation', function () {
     $teacher = User::factory()->create(['name' => 'Mario', 'surname' => 'Rossi']);
     $teacher->assignRole('teacher');
-    $this->activity->update(['user_id' => $teacher->id]);
+    $secondaryTeacher = User::factory()->create(['name' => 'Lucia', 'surname' => 'Bianchi']);
+    $secondaryTeacher->assignRole('teacher');
+    $this->activity->update(['user_id' => $teacher->id, 'secondary_user_id' => $secondaryTeacher->id]);
     ActivityRepetition::factory()->create(['repetition' => 20]);
 
     $this->actingAs($this->admin)->get(route('remedial-activities.repetitions', $this->activity))
-        ->assertSee('&quot;term&quot;:&quot;Mario Rossi&quot;', false);
+        ->assertSee("Se lasci vuoto, viene ereditato dall'attività: Mario Rossi.", false)
+        ->assertSee("Se lasci vuoto, viene ereditato dall'attività: Lucia Bianchi.", false);
 
     $component = Livewire::actingAs($this->admin)->test('pages::activities.repetitions', ['activityType' => ActivityType::REMEDIAL, 'activity' => $this->activity])
-        ->assertSet('number', 1)->assertSet('teacherId', $teacher->id)
+        ->assertSet('number', 1)->assertSet('teacherId', null)
+        ->assertSet('secondaryTeacherId', null)
         ->call('save')->assertHasNoErrors()
-        ->assertSet('number', 2)->assertSet('teacherId', $teacher->id);
+        ->assertSet('number', 2)->assertSet('teacherId', null)->assertSet('secondaryTeacherId', null);
 
     $this->assertDatabaseHas('activity_repetitions', [
-        'activity_id' => $this->activity->id, 'repetition' => 1, 'user_id' => $teacher->id,
+        'activity_id' => $this->activity->id, 'repetition' => 1, 'user_id' => null, 'secondary_user_id' => null,
     ]);
+    $created = $this->activity->activityRepetitions()->where('repetition', 1)->firstOrFail();
+    expect($created->effectiveTeacher()->is($teacher))->toBeTrue()
+        ->and($created->effectiveSecondaryTeacher()->is($secondaryTeacher))->toBeTrue();
 
     $component->call('save')->assertHasNoErrors()->assertSet('number', 3);
 });
@@ -70,9 +77,9 @@ it('uses the highest number and restores creation defaults after editing and del
     ActivityRepetition::factory()->create(['activity_id' => $this->activity->id, 'repetition' => null]);
 
     $component = Livewire::actingAs($this->admin)->test('pages::activities.repetitions', ['activityType' => ActivityType::REMEDIAL, 'activity' => $this->activity])
-        ->assertSet('number', 4)->assertSet('teacherId', $teacher->id)
+        ->assertSet('number', 4)->assertSet('teacherId', null)
         ->call('edit', $first->id)->assertSet('number', 1)->assertSet('teacherId', null)
-        ->call('cancelEdit')->assertSet('number', 4)->assertSet('teacherId', $teacher->id)
+        ->call('cancelEdit')->assertSet('number', 4)->assertSet('teacherId', null)
         ->call('delete', $third->id)->assertSet('number', 2)
         ->set('number', 10)->call('delete', $first->id)->assertSet('number', 10);
 });
@@ -186,15 +193,16 @@ it('manages enrichment repetitions with the same defaults and activity isolation
     $this->get(route('enrichment-activities.repetitions', $activity))
         ->assertOk()->assertSee('Musica')->assertSee('Primo gruppo')->assertDontSee('Altro rinforzo')
         ->assertSee('Torna ai potenziamenti')->assertSee(route('enrichment-activities.index'))
-        ->assertSee('&quot;term&quot;:&quot;Laura Verdi&quot;', false);
+        ->assertSee("Se lasci vuoto, viene ereditato dall'attività: Laura Verdi.", false);
     $this->get(route('enrichment-activities.repetitions', $this->activity))->assertNotFound();
 
     $parameters = ['activityType' => ActivityType::ENRICHMENT, 'activity' => $activity];
     $component = Livewire::actingAs($this->admin)->test('pages::activities.repetitions', $parameters)
-        ->assertSet('teacherId', $teacher->id)->assertSet('number', 4)->assertSet('maxStudents', 17)
+        ->assertSet('teacherId', null)->assertSet('number', 4)->assertSet('maxStudents', 17)
         ->set('name', 'Secondo gruppo')->call('save')->assertHasNoErrors()->assertSet('number', 5);
     $created = $activity->activityRepetitions()->where('repetition', 4)->firstOrFail();
-    expect($created->user_id)->toBe($teacher->id);
+    expect($created->user_id)->toBeNull()
+        ->and($created->effectiveTeacher()->is($teacher))->toBeTrue();
 
     $component->set('number', 3)->call('save')->assertHasErrors(['number' => 'unique']);
     $component->call('edit', $created->id)->set('name', 'Gruppo modificato')->call('save')->assertHasNoErrors();
