@@ -1,5 +1,8 @@
 # Changelog
 
+2026-12-05:
+- Aggiunta gestione ripetizioni delle attività
+
 2026-12-03:
 - Sistemazione home page
 - Aggiunta scadenze nelle importazioni admin

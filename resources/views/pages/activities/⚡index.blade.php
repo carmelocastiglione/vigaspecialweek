@@ -78,6 +78,7 @@ new class extends Component
 
         $activities = Activity::query()
             ->with('user')
+            ->withCount('activityRepetitions')
             ->where('activity_type', $this->activityType->value)
             ->when($this->search, function ($query) {
                 $query->whereLike('title', "%{$this->search}%");
@@ -125,7 +126,7 @@ new class extends Component
             <flux:table :paginate="$activities">
                 <flux:table.columns>
                     <flux:table.column sortable :sorted="$sortField === 'title'" :direction="$sortDirection" wire:click="sortBy('title')">Titolo</flux:table.column>
-                    <flux:table.column sortable :sorted="$sortField === 'internal_id'" :direction="$sortDirection" wire:click="sortBy('internal_id')">ID Interno</flux:table.column>
+                    <flux:table.column sortable :sorted="$sortField === 'activity_repetitions_count'" :direction="$sortDirection" wire:click="sortBy('activity_repetitions_count')">Ripetizioni create</flux:table.column>
                     <flux:table.column>Docente</flux:table.column>
                     <flux:table.column sortable :sorted="$sortField === 'created_at'" :direction="$sortDirection" wire:click="sortBy('created_at')">Data Creazione</flux:table.column>
                     <flux:table.column>Azioni</flux:table.column>
@@ -137,7 +138,7 @@ new class extends Component
                             {{ $activity->title }}
                         </flux:table.cell>
                         <flux:table.cell>
-                            {{ $activity->internal_id }}
+                            {{ $activity->activity_repetitions_count }}
                         </flux:table.cell>
                         <flux:table.cell>
                             @if ($activity->user)
@@ -153,6 +154,7 @@ new class extends Component
                             <flux:dropdown position="bottom" align="end">
                                 <flux:button variant="ghost" size="sm" icon="ellipsis-horizontal"></flux:button>
                                 <flux:navmenu>
+                                    <flux:navmenu.item href="{{ route($routePrefix.'.repetitions', $activity) }}" icon="rectangle-stack">Gestisci ripetizioni</flux:navmenu.item>
                                     <flux:navmenu.item href="{{ route($routePrefix.'.edit', $activity) }}" icon="pencil-square">Modifica</flux:navmenu.item>
                                     <flux:navmenu.item wire:click="confirmDelete({{ $activity->id }})" href="#" icon="trash" variant="danger">Elimina</flux:navmenu.item>
                                 </flux:navmenu>

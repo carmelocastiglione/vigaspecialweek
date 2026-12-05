@@ -7,6 +7,7 @@
 - Funzione per impersonificazione di un utente
 
 ## Media priorità (funzionalità importanti ma non critiche)
+- Aggiungere docente secondario per le ripetizioni
 - Sistema di notifiche e/o messaggi in piattaforma
 - Controllare gli svuotamenti nella pagina import (pare che non funzioni per potenziamenti e forse rinforzi, bloccandoli)
 - Aggiungere pulsante per abilitare/disabilitare il login per gli studenti

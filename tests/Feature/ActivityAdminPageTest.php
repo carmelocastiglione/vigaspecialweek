@@ -2,6 +2,7 @@
 
 use App\Enums\ActivityType;
 use App\Models\Activity;
+use App\Models\ActivityRepetition;
 use App\Models\Category;
 use App\Models\Subject;
 use App\Models\TeacherProfile;
@@ -49,6 +50,44 @@ it('shows the primary teacher or an unassigned label in each activity list', fun
         ->assertSee('Mario Rossi')
         ->assertDontSee('Giulia Verdi')
         ->assertSee('Non assegnato');
+})->with([
+    'rinforzo' => [ActivityType::REMEDIAL, 'remedial-activities'],
+    'potenziamento' => [ActivityType::ENRICHMENT, 'enrichment-activities'],
+]);
+
+it('shows and sorts actual repetition counts instead of internal ids in each activity list', function (ActivityType $type, string $prefix) {
+    $admin = activityAdmin();
+    $withRepetitions = Activity::factory()->create([
+        'title' => 'Attività con ripetizioni', 'activity_type' => $type, 'internal_id' => 'ID-NASCOSTO-A', 'repetitions' => 7,
+    ]);
+    $withoutRepetitions = Activity::factory()->create([
+        'title' => 'Attività senza ripetizioni', 'activity_type' => $type, 'internal_id' => 'ID-NASCOSTO-B', 'repetitions' => 5,
+    ]);
+    ActivityRepetition::factory()->count(2)->create(['activity_id' => $withRepetitions->id]);
+
+    $response = $this->actingAs($admin)->get(route($prefix.'.index'))
+        ->assertOk()->assertSee('Ripetizioni create')->assertDontSee('ID Interno')
+        ->assertDontSee('ID-NASCOSTO-A')->assertDontSee('ID-NASCOSTO-B');
+
+    $document = new DOMDocument;
+    @$document->loadHTML($response->getContent());
+    $counts = [];
+    foreach ($document->getElementsByTagName('tr') as $row) {
+        $key = $row->getAttribute('wire:key');
+        if (str_starts_with($key, 'activity-')) {
+            $counts[$key] = trim($row->getElementsByTagName('td')->item(1)->textContent);
+        }
+    }
+    expect($counts)->toMatchArray([
+        'activity-'.$withRepetitions->id => '2',
+        'activity-'.$withoutRepetitions->id => '0',
+    ]);
+
+    $component = Livewire::actingAs($admin)->test('pages::activities.index', ['activityType' => $type])
+        ->call('sortBy', 'activity_repetitions_count');
+    expect($component->viewData('activities')->pluck('id')->all())->toBe([$withoutRepetitions->id, $withRepetitions->id]);
+    $component->call('sortBy', 'activity_repetitions_count');
+    expect($component->viewData('activities')->pluck('id')->all())->toBe([$withRepetitions->id, $withoutRepetitions->id]);
 })->with([
     'rinforzo' => [ActivityType::REMEDIAL, 'remedial-activities'],
     'potenziamento' => [ActivityType::ENRICHMENT, 'enrichment-activities'],

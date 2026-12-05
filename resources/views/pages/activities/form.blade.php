@@ -80,8 +80,9 @@
                 <flux:error name="duration" />
             </flux:field>
             <flux:field>
-                <flux:label>Ripetizioni</flux:label>
+                <flux:label>Ripetizioni (dato dell'attività)</flux:label>
                 <flux:input wire:model="repetitions" type="number" min="0" max="255" />
+                <flux:description>Questo valore non crea né modifica le singole ripetizioni.</flux:description>
                 <flux:error name="repetitions" />
             </flux:field>
             <flux:field>
