@@ -5,6 +5,7 @@
 - Aggiunta gestione studenti per le ripetizioni delle attività
 - Aggiunta gestione assegnazione ripetizioni a slot orari
 - Aggiunta gestione orario generale
+- Aggiunte icone a tutte le voci del menu laterale
 
 2026-12-03:
 - Sistemazione home page

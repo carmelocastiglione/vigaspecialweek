@@ -18,66 +18,70 @@
                 </flux:sidebar.group>
                 @role('student')
                 <flux:sidebar.group :heading="__('Student Menu')" class="grid">
-                    <flux:sidebar.item :href="route('student.activities')" :current="request()->routeIs('student.activities*')" wire:navigate>
+                    <flux:sidebar.item icon="book-open" :href="route('student.activities')" :current="request()->routeIs('student.activities*')" wire:navigate>
                         Attività
                     </flux:sidebar.item>
                 </flux:sidebar.group>
                 @endrole
                 @role('teacher')
                 <flux:sidebar.group heading="Menu docente" class="grid">
-                    <flux:sidebar.item :href="route('teacher.classes')" :current="request()->routeIs('teacher.classes*')" wire:navigate>
+                    <flux:sidebar.item icon="user-group" :href="route('teacher.classes')" :current="request()->routeIs('teacher.classes*')" wire:navigate>
                         Le mie classi
                     </flux:sidebar.item>
-                    <flux:sidebar.item :href="route('teacher.activities')" :current="request()->routeIs('teacher.activities*')" wire:navigate>
+                    <flux:sidebar.item icon="book-open" :href="route('teacher.activities')" :current="request()->routeIs('teacher.activities*')" wire:navigate>
                         Le mie attività
                     </flux:sidebar.item>
                 </flux:sidebar.group>
                 @endrole
                 @can('admin.site')
                 <flux:sidebar.group :heading="__('Administration')" class="grid">
-                    <flux:sidebar.item :href="route('users.index')" :current="request()->routeIs('users.*')" wire:navigate>
+                    <flux:sidebar.item icon="users" :href="route('users.index')" :current="request()->routeIs('users.*')" wire:navigate>
                         Utenti
                     </flux:sidebar.item>
-                    <flux:sidebar.item :href="route('departments.index')" :current="request()->routeIs('departments.*')" wire:navigate>
+                    <flux:sidebar.item icon="building-office-2" :href="route('departments.index')" :current="request()->routeIs('departments.*')" wire:navigate>
                         Dipartimenti
                     </flux:sidebar.item>
-                    <flux:sidebar.item :href="route('categories.index')" :current="request()->routeIs('categories.*')" wire:navigate>
+                    <flux:sidebar.item icon="tag" :href="route('categories.index')" :current="request()->routeIs('categories.*')" wire:navigate>
                         Categorie
                     </flux:sidebar.item>
-                    <flux:sidebar.item :href="route('subjects.index')" :current="request()->routeIs('subjects.*')" wire:navigate>
+                    <flux:sidebar.item icon="book-open" :href="route('subjects.index')" :current="request()->routeIs('subjects.*')" wire:navigate>
                         Materie
                     </flux:sidebar.item>
-                    <flux:sidebar.item :href="route('classrooms.index')" :current="request()->routeIs('classrooms.*')" wire:navigate>
+                    <flux:sidebar.item icon="building-office" :href="route('classrooms.index')" :current="request()->routeIs('classrooms.*')" wire:navigate>
                         Aule
                     </flux:sidebar.item>
-                    <flux:sidebar.item :href="route('school-classes.index')" :current="request()->routeIs('school-classes.*')" wire:navigate>
+                    <flux:sidebar.item icon="user-group" :href="route('school-classes.index')" :current="request()->routeIs('school-classes.*')" wire:navigate>
                         Classi
                     </flux:sidebar.item>
                     @role('admin')
                         @can('assignments.view')
-                            <flux:sidebar.item :href="route('assignments.index')" :current="request()->routeIs('assignments.*')" wire:navigate>
+                            <flux:sidebar.item icon="clipboard-document-list" :href="route('assignments.index')" :current="request()->routeIs('assignments.*')" wire:navigate>
                                 Assegnazioni
                             </flux:sidebar.item>
                         @endcan
                     @endrole
-                    <flux:sidebar.item :href="route('remedial-activities.index')" :current="request()->routeIs('remedial-activities.*')" wire:navigate>
+                    <flux:sidebar.item icon="academic-cap" :href="route('remedial-activities.index')" :current="request()->routeIs('remedial-activities.*')" wire:navigate>
                         Rinforzi
                     </flux:sidebar.item>
-                    <flux:sidebar.item :href="route('enrichment-activities.index')" :current="request()->routeIs('enrichment-activities.*')" wire:navigate>
+                    <flux:sidebar.item icon="sparkles" :href="route('enrichment-activities.index')" :current="request()->routeIs('enrichment-activities.*')" wire:navigate>
                         Potenziamenti
                     </flux:sidebar.item>
                     @role('admin')
                     <flux:sidebar.item icon="calendar-days" :href="route('admin.schedule')" :current="request()->routeIs('admin.schedule')" wire:navigate>
                         Orario
                     </flux:sidebar.item>
-                    <flux:sidebar.item :href="route('admin.likes')" :current="request()->routeIs('admin.likes')" wire:navigate>
-                        Like
-                    </flux:sidebar.item>
-                    <flux:sidebar.item :href="route('admin.recovery-recommendations')" :current="request()->routeIs('admin.recovery-recommendations.*')" wire:navigate>
-                        Segnalazioni rinforzo
-                    </flux:sidebar.item>
                     @endrole
                 </flux:sidebar.group>
+                @role('admin')
+                <flux:sidebar.group heading="Preferenze e segnalazioni" class="grid">
+                    <flux:sidebar.item icon="heart" :href="route('admin.likes')" :current="request()->routeIs('admin.likes')" wire:navigate>
+                        Like
+                    </flux:sidebar.item>
+                    <flux:sidebar.item icon="flag" :href="route('admin.recovery-recommendations')" :current="request()->routeIs('admin.recovery-recommendations.*')" wire:navigate>
+                        Segnalazioni rinforzo
+                    </flux:sidebar.item>
+                </flux:sidebar.group>
+                @endrole
                 @endcan
             </flux:sidebar.nav>
 
