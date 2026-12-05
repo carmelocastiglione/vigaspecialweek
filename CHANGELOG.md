@@ -7,6 +7,7 @@
 - Aggiunta gestione orario generale
 - Aggiunte icone a tutte le voci del menu laterale
 - Nella dashboard admin, aggiunta sezione utenti attivi
+- Assegnazione studenti ai rinforzi nella pagina di amministrazione "Segnalazione rinforzi"
 
 2026-12-03:
 - Sistemazione home page

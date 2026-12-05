@@ -3,6 +3,7 @@
 namespace App\Http\Controllers;
 
 use App\Enums\ActivityType;
+use App\Enums\TrackGroup;
 use App\Models\Activity;
 use App\Models\Category;
 use App\Models\Classroom;
@@ -15,6 +16,7 @@ use App\Models\TeacherProfile;
 use App\Models\TeachingAssignment;
 use App\Models\User;
 use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Database\Query\Builder as QueryBuilder;
 use Illuminate\Support\Facades\DB;
 use Illuminate\View\View;
 use Spatie\Permission\Models\Role;
@@ -69,6 +71,7 @@ class DashboardController extends Controller
             $data['topActivities'] = Activity::query()->has('likedByUsers')->withCount('likedByUsers')
                 ->orderByDesc('liked_by_users_count')->orderBy('title')->orderBy('id')->limit(5)->get();
             $data['recommendationsCount'] = DB::table('recovery_recommendations')->count();
+            $data['assignedRecommendationsCount'] = $this->assignedRecommendationsCount();
 
             $lastFiveMinutes = now()->subMinutes(5);
             $startOfToday = today();
@@ -103,5 +106,41 @@ class DashboardController extends Controller
         }
 
         return view('dashboard', $data);
+    }
+
+    private function assignedRecommendationsCount(): int
+    {
+        return DB::table('recovery_recommendations as recommendations')
+            ->join('teaching_assignments as assignments', 'assignments.id', '=', 'recommendations.teaching_assignment_id')
+            ->join('student_profiles as student_profiles', 'student_profiles.id', '=', 'recommendations.student_profile_id')
+            ->join('school_classes as school_classes', 'school_classes.id', '=', 'assignments.school_class_id')
+            ->whereColumn('student_profiles.school_class_id', 'assignments.school_class_id')
+            ->whereExists(function (QueryBuilder $query): void {
+                $query->selectRaw('1')
+                    ->from('activity_repetition_student as repetition_students')
+                    ->join('activity_repetitions as repetitions', 'repetitions.id', '=', 'repetition_students.activity_repetition_id')
+                    ->join('activities as activities', 'activities.id', '=', 'repetitions.activity_id')
+                    ->join('remedial_activities as remedial_activities', 'remedial_activities.activity_id', '=', 'activities.id')
+                    ->whereColumn('repetition_students.user_id', 'student_profiles.user_id')
+                    ->where('activities.activity_type', ActivityType::REMEDIAL->value)
+                    ->whereColumn('remedial_activities.subject_id', 'assignments.subject_id')
+                    ->where(function (QueryBuilder $query): void {
+                        $query->whereNull('remedial_activities.year')
+                            ->orWhereColumn('remedial_activities.year', 'school_classes.year');
+                    })
+                    ->where(function (QueryBuilder $query): void {
+                        $query->whereNull('activities.track_group')
+                            ->orWhere('activities.track_group', TrackGroup::TUTTI->value)
+                            ->orWhere(function (QueryBuilder $query): void {
+                                $query->where('school_classes.year', '<=', 2)
+                                    ->where('activities.track_group', TrackGroup::BIENNIO->value);
+                            })
+                            ->orWhere(function (QueryBuilder $query): void {
+                                $query->where('school_classes.year', '>', 2)
+                                    ->where('activities.track_group', TrackGroup::TRIENNIO->value);
+                            });
+                    });
+            })
+            ->count();
     }
 }

@@ -94,7 +94,6 @@
                             <li class="flex items-center justify-between gap-3 rounded-xl bg-zinc-50 p-3 text-sm text-zinc-700 dark:bg-zinc-800 dark:text-zinc-300"><span>Classi senza studenti:</span> <strong class="text-lg text-zinc-900 dark:text-white">{{ $classesWithoutStudents }}</strong></li>
                             <li class="flex items-center justify-between gap-3 rounded-xl bg-zinc-50 p-3 text-sm text-zinc-700 dark:bg-zinc-800 dark:text-zinc-300"><span>Classi senza coordinatore:</span> <strong class="text-lg text-zinc-900 dark:text-white">{{ $classesWithoutCoordinator }}</strong></li>
                             <li class="flex items-center justify-between gap-3 rounded-xl bg-zinc-50 p-3 text-sm text-zinc-700 dark:bg-zinc-800 dark:text-zinc-300"><span>Dipartimenti senza coordinatore:</span> <strong class="text-lg text-zinc-900 dark:text-white">{{ $departmentsWithoutCoordinator }}</strong></li>
-                            <li class="flex items-center justify-between gap-3 rounded-xl bg-zinc-50 p-3 text-sm text-zinc-700 dark:bg-zinc-800 dark:text-zinc-300"><span>Attività senza like:</span> <strong class="text-lg text-zinc-900 dark:text-white">{{ $activitiesWithoutLikes }}</strong></li>
                         </ul>
                     </flux:card>
                 </div>
@@ -108,7 +107,7 @@
                     </span>
                     <div>
                         <h2 id="dashboard-likes" class="text-lg font-semibold tracking-tight text-zinc-900 dark:text-white">Interesse per le attività</h2>
-                        <p class="text-sm text-zinc-500 dark:text-zinc-400">Preferenze e segnalazioni in sintesi</p>
+                        <p class="text-sm text-zinc-500 dark:text-zinc-400">Like ricevuti e attività senza like</p>
                     </div>
                 </div>
                 <div class="mt-4 grid gap-4 lg:grid-cols-3">
@@ -119,8 +118,8 @@
                                 <p class="mt-2 text-3xl font-semibold tracking-tight text-violet-950 dark:text-violet-100">{{ $likesCount }}</p>
                             </div>
                             <div class="rounded-2xl bg-rose-50 p-4 dark:bg-rose-950/30">
-                                <p class="text-sm font-medium text-rose-700 dark:text-rose-300">Segnalazioni di rinforzo</p>
-                                <p class="mt-2 text-3xl font-semibold tracking-tight text-rose-950 dark:text-rose-100">{{ $recommendationsCount }}</p>
+                                <p class="text-sm font-medium text-rose-700 dark:text-rose-300">Attività senza like</p>
+                                <p class="mt-2 text-3xl font-semibold tracking-tight text-rose-950 dark:text-rose-100">{{ $activitiesWithoutLikes }}</p>
                             </div>
                         </div>
                         <div class="mt-4 rounded-2xl border border-zinc-100 p-4 dark:border-zinc-700">
@@ -143,6 +142,31 @@
                         </ul>
                     </flux:card>
                 </div>
+            </section>
+
+            <section aria-labelledby="dashboard-recommendations">
+                <div class="flex items-center gap-3">
+                    <span class="rounded-xl bg-amber-100 p-2.5 text-amber-700 dark:bg-amber-900/40 dark:text-amber-300">
+                        <flux:icon.clipboard-document-check aria-hidden="true" class="size-5" />
+                    </span>
+                    <div>
+                        <h2 id="dashboard-recommendations" class="text-lg font-semibold tracking-tight text-zinc-900 dark:text-white">Segnalazioni di rinforzo</h2>
+                        <p class="text-sm text-zinc-500 dark:text-zinc-400">Segnalazioni totali e studenti assegnati ai corsi</p>
+                    </div>
+                </div>
+                <flux:card class="mt-4 rounded-3xl border-violet-100 dark:border-zinc-700">
+                    <div class="grid gap-3 sm:grid-cols-2">
+                        <div class="rounded-2xl bg-violet-50 p-4 dark:bg-violet-950/40">
+                            <p class="text-sm font-medium text-violet-700 dark:text-violet-300">Segnalazioni totali</p>
+                            <p class="mt-2 text-3xl font-semibold tracking-tight text-violet-950 dark:text-violet-100">{{ $recommendationsCount }}</p>
+                        </div>
+                        <div class="rounded-2xl bg-amber-50 p-4 dark:bg-amber-950/30">
+                            <p class="text-sm font-medium text-amber-700 dark:text-amber-300">Studenti segnalati assegnati a un corso</p>
+                            <p class="mt-2 text-3xl font-semibold tracking-tight text-amber-950 dark:text-amber-100">{{ $assignedRecommendationsCount }}</p>
+                        </div>
+                    </div>
+                    <flux:text class="mt-4">Conteggio per segnalazione, non per studente distinto.</flux:text>
+                </flux:card>
             </section>
 
             <section aria-labelledby="dashboard-user-activity">

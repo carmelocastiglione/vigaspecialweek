@@ -1,9 +1,12 @@
 <?php
 
 use App\Enums\ActivityType;
+use App\Enums\TrackGroup;
 use App\Models\Activity;
+use App\Models\ActivityRepetition;
 use App\Models\Deadline;
 use App\Models\Department;
+use App\Models\RemedialActivity;
 use App\Models\SchoolClass;
 use App\Models\StudentProfile;
 use App\Models\Subject;
@@ -57,13 +60,72 @@ it('shows administrators meaningful completeness and interest metrics', function
     $this->actingAs($admin)->get(route('dashboard'))
         ->assertSee('Dati da completare')
         ->assertSee('Interesse per le attività')
+        ->assertSee('Like ricevuti e attività senza like')
+        ->assertSee('Attività senza like')
+        ->assertSeeInOrder(['Interesse per le attività', 'Segnalazioni di rinforzo'])
+        ->assertSee('Studenti segnalati assegnati a un corso')
+        ->assertDontSee('Preferenze e segnalazioni in sintesi')
         ->assertSee('Attività apprezzata')
         ->assertViewHas('teachersWithoutProfiles', 1)
         ->assertViewHas('teachersWithoutAssignments', 1)
         ->assertViewHas('classesWithoutStudents', 1)
         ->assertViewHas('activitiesWithoutLikes', 1)
         ->assertViewHas('likesCount', 1)
+        ->assertViewHas('assignedRecommendationsCount', 0)
         ->assertViewHas('topActivities', fn ($activities) => $activities->count() === 1 && $activities->first()->id === $popular->id);
+});
+
+it('counts assigned recommendations per report and requires a course for each reported subject', function () {
+    $this->seed(RoleAndPermissionSeeder::class);
+    $admin = User::factory()->create();
+    $admin->assignRole('admin');
+    $schoolClass = SchoolClass::factory()->create(['year' => 3]);
+    $firstSubject = Subject::factory()->create();
+    $secondSubject = Subject::factory()->create();
+    $firstAssignment = TeacherProfile::factory()->create()->teachingAssignments()->create([
+        'school_class_id' => $schoolClass->id,
+        'subject_id' => $firstSubject->id,
+    ]);
+    $secondAssignment = TeacherProfile::factory()->create()->teachingAssignments()->create([
+        'school_class_id' => $schoolClass->id,
+        'subject_id' => $secondSubject->id,
+    ]);
+    $student = StudentProfile::factory()->create(['school_class_id' => $schoolClass->id]);
+    $unassignedStudent = StudentProfile::factory()->create(['school_class_id' => $schoolClass->id]);
+    $firstAssignment->recommendedStudents()->attach([$student->id, $unassignedStudent->id]);
+    $secondAssignment->recommendedStudents()->attach($student->id);
+
+    $firstActivity = Activity::factory()->create([
+        'activity_type' => ActivityType::REMEDIAL,
+        'track_group' => TrackGroup::TRIENNIO,
+    ]);
+    RemedialActivity::factory()->create([
+        'activity_id' => $firstActivity->id,
+        'subject_id' => $firstSubject->id,
+        'year' => 3,
+    ]);
+    $firstRepetition = ActivityRepetition::factory()->create(['activity_id' => $firstActivity->id]);
+    $firstRepetition->students()->attach($student->user_id);
+
+    $this->actingAs($admin)->get(route('dashboard'))
+        ->assertViewHas('recommendationsCount', 3)
+        ->assertViewHas('assignedRecommendationsCount', 1);
+
+    $secondActivity = Activity::factory()->create([
+        'activity_type' => ActivityType::REMEDIAL,
+        'track_group' => TrackGroup::TRIENNIO,
+    ]);
+    RemedialActivity::factory()->create([
+        'activity_id' => $secondActivity->id,
+        'subject_id' => $secondSubject->id,
+        'year' => 3,
+    ]);
+    $secondRepetition = ActivityRepetition::factory()->create(['activity_id' => $secondActivity->id]);
+    $secondRepetition->students()->attach($student->user_id);
+
+    $this->actingAs($admin->fresh())->get(route('dashboard'))
+        ->assertViewHas('recommendationsCount', 3)
+        ->assertViewHas('assignedRecommendationsCount', 2);
 });
 
 it('shows recent login counts and accounts without recorded logins by role', function () {

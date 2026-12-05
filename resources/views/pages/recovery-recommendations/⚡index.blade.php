@@ -1,8 +1,10 @@
 <?php
 
+use App\Enums\ActivityType;
 use App\Models\TeachingAssignment;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Support\Facades\Auth;
+use Illuminate\Support\Facades\DB;
 use Livewire\Component;
 
 new class extends Component
@@ -32,6 +34,31 @@ new class extends Component
                 fn ($a, $b) => strcasecmp((string) $a->schoolClass?->description, (string) $b->schoolClass?->description),
             ]);
 
+        $assignedStudentCounts = collect();
+
+        if ($assignments->isNotEmpty()) {
+            $assignedStudentCounts = DB::table('activity_repetition_student')
+                ->join('student_profiles', 'student_profiles.user_id', '=', 'activity_repetition_student.user_id')
+                ->join('activity_repetitions', 'activity_repetitions.id', '=', 'activity_repetition_student.activity_repetition_id')
+                ->join('activities', 'activities.id', '=', 'activity_repetitions.activity_id')
+                ->join('remedial_activities', 'remedial_activities.activity_id', '=', 'activities.id')
+                ->join('recovery_recommendations', 'recovery_recommendations.student_profile_id', '=', 'student_profiles.id')
+                ->join('teaching_assignments', 'teaching_assignments.id', '=', 'recovery_recommendations.teaching_assignment_id')
+                ->where('activities.activity_type', ActivityType::REMEDIAL->value)
+                ->whereColumn('remedial_activities.subject_id', 'teaching_assignments.subject_id')
+                ->whereColumn('student_profiles.school_class_id', 'teaching_assignments.school_class_id')
+                ->whereIn('recovery_recommendations.teaching_assignment_id', $assignments->pluck('id'))
+                ->select('recovery_recommendations.teaching_assignment_id')
+                ->selectRaw('COUNT(DISTINCT student_profiles.id) AS assigned_students_count')
+                ->groupBy('recovery_recommendations.teaching_assignment_id')
+                ->get()
+                ->mapWithKeys(fn (object $count) => [$count->teaching_assignment_id => (int) $count->assigned_students_count]);
+        }
+
+        $assignments->each(function (TeachingAssignment $assignment) use ($assignedStudentCounts): void {
+            $assignment->setAttribute('assigned_students_count', $assignedStudentCounts->get($assignment->id, 0));
+        });
+
         return [
             'assignments' => $assignments,
             'totalCount' => $assignments->sum('recommended_students_count'),
@@ -58,6 +85,7 @@ new class extends Component
                     <flux:table.column>Materia</flux:table.column>
                     <flux:table.column>Classe</flux:table.column>
                     <flux:table.column>Segnalazioni</flux:table.column>
+                    <flux:table.column>Assegnazioni</flux:table.column>
                     <flux:table.column>Azioni</flux:table.column>
                 </flux:table.columns>
 
@@ -68,6 +96,11 @@ new class extends Component
                             <flux:table.cell>{{ $assignment->subject?->description }}</flux:table.cell>
                             <flux:table.cell>{{ $assignment->schoolClass?->description }}</flux:table.cell>
                             <flux:table.cell>{{ $assignment->recommended_students_count }}</flux:table.cell>
+                            <flux:table.cell>
+                                <flux:badge :color="$assignment->assigned_students_count === $assignment->recommended_students_count ? 'green' : 'red'">
+                                    {{ $assignment->assigned_students_count }}
+                                </flux:badge>
+                            </flux:table.cell>
                             <flux:table.cell>
                                 <flux:button size="sm" :href="route('admin.recovery-recommendations.show', $assignment)" wire:navigate>
                                     Gestisci studenti
