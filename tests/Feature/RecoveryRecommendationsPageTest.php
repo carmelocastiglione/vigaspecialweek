@@ -107,6 +107,81 @@ it('counts distinct recommended students assigned to remedial repetitions by sub
             && $assignments->firstWhere('id', $otherSubjectAssignment->id)->assigned_students_count === 1);
 });
 
+it('counts available repetitions for each subject and class year', function () {
+    $schoolClass = SchoolClass::factory()->create(['year' => 3]);
+    $otherClass = SchoolClass::factory()->create(['year' => 2]);
+    $subject = Subject::factory()->create();
+    $otherSubject = Subject::factory()->create();
+    $assignment = TeacherProfile::factory()->create()->teachingAssignments()->create([
+        'school_class_id' => $schoolClass->id,
+        'subject_id' => $subject->id,
+    ]);
+    $otherYearAssignment = TeacherProfile::factory()->create()->teachingAssignments()->create([
+        'school_class_id' => $otherClass->id,
+        'subject_id' => $subject->id,
+    ]);
+
+    $compatibleActivity = Activity::factory()->create([
+        'activity_type' => ActivityType::REMEDIAL,
+        'track_group' => TrackGroup::TRIENNIO,
+    ]);
+    RemedialActivity::factory()->create([
+        'activity_id' => $compatibleActivity->id,
+        'subject_id' => $subject->id,
+        'year' => 3,
+    ]);
+    ActivityRepetition::factory()->count(2)->create(['activity_id' => $compatibleActivity->id]);
+
+    $allYearsActivity = Activity::factory()->create([
+        'activity_type' => ActivityType::REMEDIAL,
+        'track_group' => TrackGroup::TUTTI,
+    ]);
+    RemedialActivity::factory()->create([
+        'activity_id' => $allYearsActivity->id,
+        'subject_id' => $subject->id,
+        'year' => null,
+    ]);
+    ActivityRepetition::factory()->create(['activity_id' => $allYearsActivity->id]);
+
+    $wrongYearActivity = Activity::factory()->create([
+        'activity_type' => ActivityType::REMEDIAL,
+        'track_group' => TrackGroup::TRIENNIO,
+    ]);
+    RemedialActivity::factory()->create([
+        'activity_id' => $wrongYearActivity->id,
+        'subject_id' => $subject->id,
+        'year' => 4,
+    ]);
+    ActivityRepetition::factory()->create(['activity_id' => $wrongYearActivity->id]);
+
+    $wrongTrackGroupActivity = Activity::factory()->create([
+        'activity_type' => ActivityType::REMEDIAL,
+        'track_group' => TrackGroup::BIENNIO,
+    ]);
+    RemedialActivity::factory()->create([
+        'activity_id' => $wrongTrackGroupActivity->id,
+        'subject_id' => $subject->id,
+        'year' => 3,
+    ]);
+    ActivityRepetition::factory()->create(['activity_id' => $wrongTrackGroupActivity->id]);
+
+    $wrongSubjectActivity = Activity::factory()->create([
+        'activity_type' => ActivityType::REMEDIAL,
+        'track_group' => TrackGroup::TRIENNIO,
+    ]);
+    RemedialActivity::factory()->create([
+        'activity_id' => $wrongSubjectActivity->id,
+        'subject_id' => $otherSubject->id,
+        'year' => 3,
+    ]);
+    ActivityRepetition::factory()->create(['activity_id' => $wrongSubjectActivity->id]);
+
+    Livewire::actingAs(recoveryAdmin())->test('pages::recovery-recommendations.index')
+        ->assertSeeInOrder(['Segnalazioni', 'Corsi disp.', 'Assegnazioni'])
+        ->assertViewHas('assignments', fn ($assignments) => $assignments->firstWhere('id', $assignment->id)->available_repetitions_count === 3
+            && $assignments->firstWhere('id', $otherYearAssignment->id)->available_repetitions_count === 1);
+});
+
 it('adds and removes students of the assignment class', function () {
     $assignment = pageRecoveryAssignment();
     $student = StudentProfile::factory()->create(['school_class_id' => $assignment->school_class_id]);

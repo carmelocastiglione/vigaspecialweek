@@ -1,8 +1,10 @@
 <?php
 
 use App\Enums\ActivityType;
+use App\Enums\TrackGroup;
 use App\Models\TeachingAssignment;
 use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Database\Query\Builder as QueryBuilder;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
 use Livewire\Component;
@@ -35,6 +37,7 @@ new class extends Component
             ]);
 
         $assignedStudentCounts = collect();
+        $availableRepetitionCounts = collect();
 
         if ($assignments->isNotEmpty()) {
             $assignedStudentCounts = DB::table('activity_repetition_student')
@@ -53,10 +56,40 @@ new class extends Component
                 ->groupBy('recovery_recommendations.teaching_assignment_id')
                 ->get()
                 ->mapWithKeys(fn (object $count) => [$count->teaching_assignment_id => (int) $count->assigned_students_count]);
+
+            $availableRepetitionCounts = DB::table('activity_repetitions')
+                ->join('activities', 'activities.id', '=', 'activity_repetitions.activity_id')
+                ->join('remedial_activities', 'remedial_activities.activity_id', '=', 'activities.id')
+                ->join('teaching_assignments', 'teaching_assignments.subject_id', '=', 'remedial_activities.subject_id')
+                ->join('school_classes', 'school_classes.id', '=', 'teaching_assignments.school_class_id')
+                ->where('activities.activity_type', ActivityType::REMEDIAL->value)
+                ->whereIn('teaching_assignments.id', $assignments->pluck('id'))
+                ->where(function (QueryBuilder $query): void {
+                    $query->whereNull('remedial_activities.year')
+                        ->orWhereColumn('remedial_activities.year', 'school_classes.year');
+                })
+                ->where(function (QueryBuilder $query): void {
+                    $query->whereNull('activities.track_group')
+                        ->orWhere('activities.track_group', TrackGroup::TUTTI->value)
+                        ->orWhere(function (QueryBuilder $query): void {
+                            $query->where('school_classes.year', '<=', 2)
+                                ->where('activities.track_group', TrackGroup::BIENNIO->value);
+                        })
+                        ->orWhere(function (QueryBuilder $query): void {
+                            $query->where('school_classes.year', '>', 2)
+                                ->where('activities.track_group', TrackGroup::TRIENNIO->value);
+                        });
+                })
+                ->select('teaching_assignments.id')
+                ->selectRaw('COUNT(activity_repetitions.id) AS available_repetitions_count')
+                ->groupBy('teaching_assignments.id')
+                ->get()
+                ->mapWithKeys(fn (object $count) => [$count->id => (int) $count->available_repetitions_count]);
         }
 
-        $assignments->each(function (TeachingAssignment $assignment) use ($assignedStudentCounts): void {
+        $assignments->each(function (TeachingAssignment $assignment) use ($assignedStudentCounts, $availableRepetitionCounts): void {
             $assignment->setAttribute('assigned_students_count', $assignedStudentCounts->get($assignment->id, 0));
+            $assignment->setAttribute('available_repetitions_count', $availableRepetitionCounts->get($assignment->id, 0));
         });
 
         return [
@@ -85,6 +118,7 @@ new class extends Component
                     <flux:table.column>Materia</flux:table.column>
                     <flux:table.column>Classe</flux:table.column>
                     <flux:table.column>Segnalazioni</flux:table.column>
+                    <flux:table.column>Corsi disp.</flux:table.column>
                     <flux:table.column>Assegnazioni</flux:table.column>
                     <flux:table.column>Azioni</flux:table.column>
                 </flux:table.columns>
@@ -96,6 +130,7 @@ new class extends Component
                             <flux:table.cell>{{ $assignment->subject?->description }}</flux:table.cell>
                             <flux:table.cell>{{ $assignment->schoolClass?->description }}</flux:table.cell>
                             <flux:table.cell>{{ $assignment->recommended_students_count }}</flux:table.cell>
+                            <flux:table.cell>{{ $assignment->available_repetitions_count }}</flux:table.cell>
                             <flux:table.cell>
                                 <flux:badge :color="$assignment->assigned_students_count === $assignment->recommended_students_count ? 'green' : 'red'">
                                     {{ $assignment->assigned_students_count }}
