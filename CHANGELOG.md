@@ -5,6 +5,8 @@
 - Aggiunta modalità "manutenzione" che permette ai soli amministratori di utilizzare la piattaforma
 - Ottimizzazione delle richieste per le pagine ad alto carico lato studente
 - Miglioramenti titoli delle pagine per studenti e docenti
+- Aggiunta la possibilità per gli admin di impersonificare altri utenti
+- Tolta la mail dalle ricerche
 
 2026-12-05:
 - Aggiunta gestione ripetizioni delle attività

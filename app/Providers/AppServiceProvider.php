@@ -11,6 +11,8 @@ use Illuminate\Support\Facades\Gate;
 use Illuminate\Support\Facades\View;
 use Illuminate\Support\ServiceProvider;
 use Illuminate\Validation\Rules\Password;
+use Livewire\Livewire;
+use Spatie\Permission\Middleware\RoleMiddleware;
 
 class AppServiceProvider extends ServiceProvider
 {
@@ -29,6 +31,9 @@ class AppServiceProvider extends ServiceProvider
     {
         $this->configureDefaults();
         $this->registerViewComposers();
+        Livewire::addPersistentMiddleware([
+            RoleMiddleware::class,
+        ]);
 
         // Spatie può autorizzare prima di questo controllo se esiste un permesso con lo stesso nome dell'abilità.
         Gate::before(function ($user, $ability, array $arguments) {
@@ -67,8 +72,8 @@ class AppServiceProvider extends ServiceProvider
 
         DB::prohibitDestructiveCommands(
             // Proibisce comandi distruttivi in produzione
-            // Temporaneamente disabilitato 
-            //app()->isProduction(),
+            // Temporaneamente disabilitato
+            // app()->isProduction(),
             false
         );
 

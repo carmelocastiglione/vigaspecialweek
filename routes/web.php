@@ -3,6 +3,7 @@
 use App\Enums\ActivityType;
 use App\Http\Controllers\Auth\SocialAuthController;
 use App\Http\Controllers\DashboardController;
+use App\Http\Controllers\ImpersonationController;
 use App\Models\Activity;
 use Illuminate\Support\Facades\Route;
 
@@ -18,6 +19,10 @@ Route::get('/auth/google/callback', [SocialAuthController::class, 'handleGoogleC
 Route::middleware(['auth', 'verified'])->group(function () {
     Route::get('dashboard', DashboardController::class)->name('dashboard');
 });
+
+Route::post('/impersonation/stop', [ImpersonationController::class, 'destroy'])
+    ->middleware('auth')
+    ->name('admin.impersonate.stop');
 
 Route::middleware(['auth', 'verified', 'role:student'])->group(function () {
     Route::livewire('/student/activities', 'pages::student.activities')->name('student.activities');
@@ -40,6 +45,7 @@ Route::middleware(['auth', 'verified', 'role:admin'])->prefix('admin')->group(fu
     Route::livewire('/settings/slots', 'pages::settings.admin.slots')->name('settings.admin.slots');
     // Gestione Utenti
     Route::livewire('/users', 'pages::users.index')->name('users.index');
+    Route::post('/users/{user}/impersonate', [ImpersonationController::class, 'store'])->name('admin.impersonate.start');
     Route::livewire('/users/create/{type?}', 'pages::users.create')->name('users.create');
     Route::livewire('/users/{user}/edit', 'pages::users.edit')->name('users.edit');
     Route::livewire('/assignments', 'pages::assignments.index')->name('assignments.index');

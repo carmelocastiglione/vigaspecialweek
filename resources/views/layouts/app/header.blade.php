@@ -4,6 +4,9 @@
         @include('partials.head')
     </head>
     <body class="min-h-screen bg-white dark:bg-zinc-800">
+        <x-status-banners />
+
+        <div class="min-h-screen">
         <flux:header container class="border-b border-zinc-200 bg-zinc-50 dark:border-zinc-700 dark:bg-zinc-900">
             <flux:sidebar.toggle class="lg:hidden mr-2" icon="bars-2" inset="left" />
 
@@ -72,6 +75,7 @@
         </flux:sidebar>
 
         {{ $slot }}
+        </div>
 
         @persist('toast')
             <flux:toast.group>

@@ -79,6 +79,19 @@
     }
 }
 
+@layer utilities {
+    body:has(> [data-status-banners]) [data-flux-sidebar][sticky] {
+        top: var(--status-banners-height, 0px) !important;
+        max-height: calc(100dvh - var(--status-banners-height, 0px)) !important;
+    }
+
+    body:has(> [data-status-banners]) [data-flux-sidebar][data-flux-sidebar-on-mobile] {
+        top: var(--status-banners-height, 0px) !important;
+        min-height: calc(100dvh - var(--status-banners-height, 0px)) !important;
+        max-height: calc(100dvh - var(--status-banners-height, 0px)) !important;
+    }
+}
+
 [data-flux-field]:not(ui-radio, ui-checkbox) {
     @apply grid gap-2;
 }

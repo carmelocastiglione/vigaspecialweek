@@ -1,13 +1,6 @@
 <x-layouts::home :title="'Benvenuto'">
-  @if($isMaintenanceMode)
-      <x-maintenance-banner />
-  @endif
-  @if($isImpersonating)
-      <x-impersonation-banner />
-  @endif
-
   <!-- Hero Section -->
-  <div class="h-full relative overflow-hidden bg-gradient-to-b from-slate-950 via-purple-950 to-slate-900">
+  <div class="min-h-screen relative overflow-hidden bg-gradient-to-b from-slate-950 via-purple-950 to-slate-900">
     <!-- Background Elements -->
     <div class="absolute inset-0 overflow-hidden">
       <!-- Top left gradient -->

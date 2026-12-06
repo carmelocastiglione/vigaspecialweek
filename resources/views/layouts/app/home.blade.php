@@ -4,7 +4,9 @@
         @include('partials.head')
         @vite(['resources/css/home.css'])
     </head>
-    <body class="h-full bg-white text-gray-900">
+    <body class="min-h-full bg-white text-gray-900">
+        <x-status-banners />
+
         {{ $slot }}
         
         @fluxScripts

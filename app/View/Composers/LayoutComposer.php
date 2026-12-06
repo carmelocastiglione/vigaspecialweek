@@ -29,7 +29,6 @@ class LayoutComposer
             'enrichmentHours' => (int) $enrichmentStats->enrichment_hours,
             'faqs' => Faq::query()->orderBy('id')->get(),
             'isImpersonating' => auth()->check()
-                && auth()->user()->isAdmin()
                 && auth()->user()->isImpersonating(),
         ]);
     }

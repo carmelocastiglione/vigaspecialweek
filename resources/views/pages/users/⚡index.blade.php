@@ -45,6 +45,10 @@ new class extends Component
 
     public ?User $userToDelete = null;
 
+    public bool $showImpersonateModal = false;
+
+    public ?User $userToImpersonate = null;
+
     public function updatedSearch(): void
     {
         $this->resetPage();
@@ -78,6 +82,14 @@ new class extends Component
         $this->authorize('delete', $user);
         $this->userToDelete = $user;
         $this->showDeleteModal = true;
+    }
+
+    public function confirmImpersonation(User $user): void
+    {
+        abort_unless(auth()->user()->isAdmin() && ! auth()->user()->isImpersonating() && ! auth()->user()->is($user), 403);
+
+        $this->userToImpersonate = $user;
+        $this->showImpersonateModal = true;
     }
 
     public function delete(): void
@@ -239,6 +251,9 @@ new class extends Component
                                 <flux:button variant="ghost" size="sm" icon="ellipsis-horizontal"></flux:button>
                                 <flux:navmenu>
                                     <flux:navmenu.item href="{{ route('users.edit', $user) }}" icon="pencil-square">Modifica</flux:navmenu.item>
+                                    @if (! auth()->user()->isImpersonating() && ! auth()->user()->is($user))
+                                        <flux:navmenu.item wire:click="confirmImpersonation({{ $user->id }})" href="#" icon="user">Accedi come</flux:navmenu.item>
+                                    @endif
                                     <flux:navmenu.item wire:click="confirmDelete({{ $user->id }})" href="#" icon="trash" variant="danger">Elimina</flux:navmenu.item>
                                 </flux:navmenu>
                             </flux:dropdown>
@@ -252,6 +267,23 @@ new class extends Component
             </div>
         @endif
     </flux:card>
+
+    <flux:modal wire:model="showImpersonateModal">
+        <flux:heading level="2">Accedi come utente</flux:heading>
+
+        @if ($userToImpersonate)
+            <p class="mt-4 text-gray-600 dark:text-gray-300">
+                Vuoi accedere come <strong>{{ $userToImpersonate->name }} {{ $userToImpersonate->surname }}</strong>?
+                Le operazioni effettuate modificheranno i dati reali.
+            </p>
+
+            <form method="POST" action="{{ route('admin.impersonate.start', $userToImpersonate) }}" class="mt-6 flex justify-end gap-3">
+                @csrf
+                <flux:button variant="ghost" wire:click="$toggle('showImpersonateModal')" type="button">Annulla</flux:button>
+                <flux:button variant="primary" type="submit">Accedi come</flux:button>
+            </form>
+        @endif
+    </flux:modal>
 
     <!-- Modal Conferma Eliminazione -->
     <flux:modal wire:model="showDeleteModal">

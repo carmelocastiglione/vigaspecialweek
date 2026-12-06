@@ -4,10 +4,9 @@
         @include('partials.head')
     </head>
     <body class="min-h-screen bg-white dark:bg-zinc-800">
-        @if ($isMaintenanceMode)
-            <x-maintenance-banner />
-        @endif
+        <x-status-banners />
 
+        <div class="min-h-screen">
         <flux:sidebar sticky collapsible="mobile" class="border-e border-violet-200 bg-gradient-to-b from-violet-50 to-violet-100 dark:border-violet-700 dark:bg-gradient-to-b dark:from-violet-950 dark:to-violet-900">
             <flux:sidebar.header>
                 <x-app-logo :sidebar="true" href="{{ route('dashboard') }}" wire:navigate />
@@ -166,6 +165,7 @@
         </flux:header>
 
         {{ $slot }}
+        </div>
 
         @persist('toast')
             <flux:toast.group>

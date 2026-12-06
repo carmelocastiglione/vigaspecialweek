@@ -3,6 +3,7 @@
 namespace App\Models;
 
 // use Illuminate\Contracts\Auth\MustVerifyEmail;
+use App\Services\ImpersonationManager;
 use Database\Factories\UserFactory;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
 use Illuminate\Database\Eloquent\Attributes\Hidden;
@@ -111,6 +112,8 @@ class User extends Authenticatable implements PasskeyUser
      */
     public function isImpersonating(): bool
     {
-        return false; // TODO: Implement impersonation logic
+        return auth()->id() === $this->getKey()
+            && session()->get(ImpersonationManager::SESSION_KEY.'.user_id') === $this->getKey()
+            && session()->has(ImpersonationManager::SESSION_KEY.'.original_user_id');
     }
 }
