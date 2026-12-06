@@ -150,6 +150,25 @@ it('lists and searches teachers with their assigned class and subject', function
         ->assertDontSee($other->user->email);
 });
 
+it('searches teachers by name and surname but not by email', function () {
+    $admin = assignmentAdmin();
+    $user = User::factory()->create([
+        'name' => 'Marcella',
+        'surname' => 'Verdi',
+        'email' => 'solo-contatto-docenti@example.test',
+    ]);
+    TeacherProfile::factory()->create(['user_id' => $user->id]);
+
+    Livewire::actingAs($admin)->test('pages::assignments.index')
+        ->assertSee($user->email)
+        ->set('search', 'MARCELLA')
+        ->assertSee($user->email)
+        ->set('search', 'VERDI')
+        ->assertSee($user->email)
+        ->set('search', 'solo-contatto-docenti')
+        ->assertDontSee($user->email);
+});
+
 it('shows teachers without a profile and explains how to enable assignments', function () {
     $admin = assignmentAdmin();
     $teacher = User::factory()->create();

@@ -8,6 +8,47 @@ use Database\Seeders\RoleAndPermissionSeeder;
 use Livewire\Livewire;
 use Spatie\Permission\Models\Role;
 
+it('searches users by name but not by email', function () {
+    $this->seed(RoleAndPermissionSeeder::class);
+    $admin = User::factory()->create();
+    $admin->assignRole('admin');
+    $user = User::factory()->create([
+        'name' => 'Marcella',
+        'surname' => 'Verdi',
+        'email' => 'solo-contatto-utenti@example.test',
+    ]);
+
+    Livewire::actingAs($admin)->test('pages::users.index')
+        ->assertSee($user->email)
+        ->set('search', 'MARCELLA')
+        ->assertSee($user->email)
+        ->set('search', 'solo-contatto-utenti')
+        ->assertDontSee($user->email);
+});
+
+it('searches users by surname without case sensitivity and respects the role filter', function () {
+    $this->seed(RoleAndPermissionSeeder::class);
+    $admin = User::factory()->create(['name' => 'Admin', 'surname' => 'Admin']);
+    $admin->assignRole('admin');
+
+    $teacher = User::factory()->create(['name' => 'Marcella', 'surname' => 'Verdi']);
+    $teacher->assignRole('teacher');
+    $student = User::factory()->create(['name' => 'Giulia', 'surname' => 'Verdi']);
+    $student->assignRole('student');
+    $other = User::factory()->create(['name' => 'Paolo', 'surname' => 'Bianchi']);
+    $other->assignRole('teacher');
+
+    Livewire::actingAs($admin)->test('pages::users.index')
+        ->set('search', 'eRd')
+        ->assertSee($teacher->email)
+        ->assertSee($student->email)
+        ->assertDontSee($other->email)
+        ->call('filterByRole', 'teacher')
+        ->assertSee($teacher->email)
+        ->assertDontSee($student->email)
+        ->assertDontSee($other->email);
+});
+
 it('shows role counts without profile controls', function () {
     $this->seed(RoleAndPermissionSeeder::class);
 

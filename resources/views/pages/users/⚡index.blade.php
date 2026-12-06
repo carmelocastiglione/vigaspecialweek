@@ -137,12 +137,9 @@ new class extends Component
 
         $users = User::query()
             ->with('roles')
-            ->when($this->search, function ($query) {
-                $query->where(function ($query) {
-                    $query->where('name', 'ilike', "%{$this->search}%")
-                        ->orWhere('email', 'ilike', "%{$this->search}%");
-                });
-            })
+            ->when($this->search, fn ($query) => $query->where(fn ($query) => $query
+                ->whereLike('name', "%{$this->search}%")
+                ->orWhereLike('surname', "%{$this->search}%")))
             ->when($this->roleFilter, fn ($query) => $this->roleFilter === self::OTHER_ROLES
                 ? $query->whereHas('roles', fn ($query) => $query->whereNotIn('name', array_keys(self::ROLE_LABELS)))
                 : $query->role($this->roleFilter))
@@ -188,7 +185,7 @@ new class extends Component
             <flux:input 
                 wire:model.live="search"
                 type="text"
-                placeholder="Cerca per nome o email..."
+                placeholder="Cerca per nome o cognome..."
                 icon="magnifying-glass"
             />
         </flux:field>

@@ -125,8 +125,7 @@ new class extends Component
                 ->with(['teacherProfile.teachingAssignments.schoolClass', 'teacherProfile.teachingAssignments.subject'])
                 ->when($search !== '', fn (Builder $query) => $query->where(function (Builder $query) use ($search) {
                     $query->whereRaw('LOWER(name) LIKE ?', ["%{$search}%"])
-                        ->orWhereRaw('LOWER(surname) LIKE ?', ["%{$search}%"])
-                        ->orWhereRaw('LOWER(email) LIKE ?', ["%{$search}%"]);
+                        ->orWhereRaw('LOWER(surname) LIKE ?', ["%{$search}%"]);
                 }))
                 ->orderBy('surname')
                 ->orderBy('name')
@@ -148,7 +147,7 @@ new class extends Component
     </div>
 
     <flux:card class="mb-6">
-        <flux:input wire:model.live.debounce.300ms="search" label="Cerca docente" placeholder="Nome, cognome o email..." icon="magnifying-glass" />
+        <flux:input wire:model.live.debounce.300ms="search" label="Cerca docente" placeholder="Nome o cognome..." icon="magnifying-glass" />
     </flux:card>
 
     <div class="space-y-4">
