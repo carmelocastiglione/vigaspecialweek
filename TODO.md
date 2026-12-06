@@ -1,14 +1,14 @@
 # TODO
 
 ## Alta priorità (funzionalità critiche)
-- Mettere un limite agli utenti attivi (campo last_activity in sessions inferiore a 10 minuti?)
-- Migliorare pagina assegnazione studente a ripetizione (facilitare la ricerca, la lista è dispersiva, evidenziare gli studenti segnalati (sono già evidenziati nella lista ma dovrebbero almeno comparire in alto), filtrarli per anno/corso)
+- Mettere un limite agli utenti attivi (campo last_activity in sessions inferiore a 10 minuti?). Aggiungere in impostazioni generali il selettore per abilitare/disabilitare la limitazione a x utenti contemporaneamente. Mostrare una pagina dove viene indicato che il limite è stato raggiunto.
 - Migliorare e controllare funzionamento Orario (magari aggiungere orario studenti)
 - Orario nella pagina studenti
 - Orario nella pagina docenti
-- Aggiungere disponibilità docenti
+- Aggiungere slot a disposizione (docenti)
 - Ottimizzare le pagine per carichi elevati (soprattutto dashboard e pagine studenti)
 - Riabilitare il divieto di comandi distruttivi in produzione su AppServiceProvider.php
+- Aggiungere pulsante per mettere una modalità "manutenzione" che blocca l'accesso agli studenti tramite SSO e mantiene solo l'accesso per gli amministratori
 - Funzione per impersonificazione di un utente
 - Implementare registro presenze
 
@@ -16,7 +16,6 @@
 - Sistema di notifiche e/o messaggi in piattaforma
 - Controllare gli svuotamenti nella pagina import (pare che non funzioni per potenziamenti e forse rinforzi, bloccandoli)
 - Aggiungere pulsante per abilitare/disabilitare il login per gli studenti
-- Aggiungere pulsante per mettere una modalità "manutenzione" che blocca l'accesso agli studenti tramite SSO e mantiene solo l'accesso per gli amministratori
 - Abilitare il login degli studenti solo dopo una data
 - Segnalazione problemi di accesso al login (nella dashboard?)
 - In dashboard, controllare "avanzamento delle attività": quanti utenti hanno fatto le attività richieste (docenti che hanno inviato i rinforzi, studenti che hanno messo like alle attività, etc)

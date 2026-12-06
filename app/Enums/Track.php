@@ -38,6 +38,29 @@ enum Track: string
         };
     }
 
+    /**
+     * @return list<string>
+     */
+    public function includedValues(): array
+    {
+        return match ($this) {
+            self::ECONOMICO => [
+                self::ECONOMICO->value,
+                self::AFM->value,
+                self::RIM->value,
+                self::TURISTICO->value,
+            ],
+            self::TECNOLOGICO => [
+                self::TECNOLOGICO->value,
+                self::INFORMATICA->value,
+                self::GRAFICA->value,
+                self::ELETTRONICA->value,
+                self::MECCATRONICA->value,
+            ],
+            default => [$this->value],
+        };
+    }
+
     public static function values(): string
     {
         return implode(',', array_column(self::cases(), 'value'));

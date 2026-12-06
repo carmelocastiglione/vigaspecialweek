@@ -6,6 +6,8 @@ use App\Enums\Track;
 use Carbon\Carbon;
 use Database\Factories\SchoolClassFactory;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
+use Illuminate\Database\Eloquent\Attributes\Scope;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\HasMany;
@@ -31,6 +33,12 @@ class SchoolClass extends Model
         return [
             'track' => Track::class,
         ];
+    }
+
+    #[Scope]
+    protected function forTrack(Builder $query, Track $track): void
+    {
+        $query->whereIn('track', $track->includedValues());
     }
 
     /** @return HasMany<TeachingAssignment, $this> */

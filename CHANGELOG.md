@@ -1,5 +1,8 @@
 # Changelog
 
+2026-12-06:
+- Migliorata pagina assegnazione studente a ripetizione: facilitata la ricerca tramite filtri, evidenziati gli studenti segnalati
+
 2026-12-05:
 - Aggiunta gestione ripetizioni delle attività
 - Aggiunta gestione studenti per le ripetizioni delle attività
