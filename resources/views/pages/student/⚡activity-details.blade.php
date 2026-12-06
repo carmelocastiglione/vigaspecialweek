@@ -60,12 +60,14 @@ new class extends Component
         </flux:link>
     </div>
 
-    <flux:card class="flex flex-col items-start gap-5 rounded-2xl border-violet-200 bg-gradient-to-br from-white to-violet-50 dark:border-violet-800 dark:from-zinc-900 dark:to-violet-950">
-        @if ($activity->enrichmentActivity?->category)
-            <flux:badge size="sm" color="violet">{{ $activity->enrichmentActivity->category->description }}</flux:badge>
-        @endif
-        <flux:heading size="xl" level="1">{{ $activity->title }}</flux:heading>
+    <x-page-header
+        variant="soft"
+        :eyebrow="$activity->enrichmentActivity?->category?->description ?? 'Viga Special Week / studenti'"
+        :title="$activity->title"
+        description="Informazioni pratiche e dettagli dell'attività."
+    />
 
+    <flux:card class="flex flex-col items-start gap-5 rounded-2xl border-violet-200 bg-gradient-to-br from-white to-violet-50 dark:border-violet-800 dark:from-zinc-900 dark:to-violet-950">
         <div class="flex flex-col gap-2">
             <flux:heading level="2">Descrizione</flux:heading>
             <flux:text class="whitespace-pre-line text-base">{{ $activity->description ?: 'Nessuna descrizione disponibile.' }}</flux:text>

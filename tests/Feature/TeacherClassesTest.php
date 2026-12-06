@@ -91,6 +91,7 @@ it('shows the assigned class students in surname order without students from oth
         ->assertSee('Anna')
         ->assertSee('Luca')
         ->assertDontSee('Paolo')
+        ->assertSee('Conferma e torna alle classi')
         ->assertSee(route('teacher.classes'));
 });
 

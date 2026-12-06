@@ -28,10 +28,12 @@ new class extends Component
 ?>
 
 <div class="flex flex-col gap-8">
-    <div>
-        <flux:heading size="xl" level="1">Le mie attività</flux:heading>
-        <flux:subheading>Le attività che hai proposto e i like ricevuti.</flux:subheading>
-    </div>
+    <x-page-header
+        variant="soft"
+        eyebrow="Area docente / attività"
+        title="Le mie attività"
+        description="Le attività che hai proposto e i like ricevuti."
+    />
 
     <div class="grid gap-4 md:grid-cols-2 xl:grid-cols-3">
         @forelse ($activities as $activity)

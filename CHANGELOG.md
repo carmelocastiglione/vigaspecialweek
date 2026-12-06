@@ -3,6 +3,8 @@
 2026-12-06:
 - Migliorata pagina assegnazione studente a ripetizione: facilitata la ricerca tramite filtri, evidenziati gli studenti segnalati
 - Aggiunta modalità "manutenzione" che permette ai soli amministratori di utilizzare la piattaforma
+- Ottimizzazione delle richieste per le pagine ad alto carico lato studente
+- Miglioramenti titoli delle pagine per studenti e docenti
 
 2026-12-05:
 - Aggiunta gestione ripetizioni delle attività

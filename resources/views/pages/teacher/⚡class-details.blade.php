@@ -80,14 +80,16 @@ new class extends Component
 ?>
 
 <div class="flex flex-col gap-6">
-    <div class="flex flex-wrap items-start justify-between gap-4">
-        <div>
-            <flux:heading size="xl" level="1">{{ $assignment->schoolClass->description }} · {{ $assignment->subject->description }}</flux:heading>
-            <flux:subheading>Studenti della classe</flux:subheading>
-        </div>
-
-        <flux:button :href="route('teacher.classes')" wire:navigate class="!bg-purple-600 !text-white hover:!bg-purple-700">Conferma e torna alle classi</flux:button>
-    </div>
+    <x-page-header
+        variant="soft"
+        eyebrow="Area docente / classe"
+        :title="$assignment->schoolClass->description.' · '.$assignment->subject->description"
+        description="Studenti della classe"
+    >
+        <x-slot:actions>
+            <flux:button :href="route('teacher.classes')" wire:navigate class="!bg-purple-600 !text-white hover:!bg-purple-700">Conferma e torna alle classi</flux:button>
+        </x-slot:actions>
+    </x-page-header>
 
     <flux:callout icon="information-circle" color="blue">
         <flux:callout.text>Da questa pagina puoi segnalare gli studenti che necessitano di rinforzo o rimuovere la segnalazione cliccando sull'icona a forma di triangolo accanto al loro nome.</flux:callout.text>

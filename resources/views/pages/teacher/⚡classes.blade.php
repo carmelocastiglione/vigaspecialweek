@@ -30,10 +30,12 @@ new class extends Component
 ?>
 
 <div class="flex flex-col gap-8">
-    <div>
-        <flux:heading size="xl" level="1">Le mie classi</flux:heading>
-        <flux:subheading>Le classi e le materie che ti sono state assegnate.</flux:subheading>
-    </div>
+    <x-page-header
+        variant="soft"
+        eyebrow="Area docente / classi"
+        title="Le mie classi"
+        description="Le classi e le materie che ti sono state assegnate."
+    />
 
     <div class="grid gap-4 md:grid-cols-2 xl:grid-cols-3">
         @forelse ($assignments as $assignment)

@@ -50,13 +50,6 @@ new class extends Component
         $this->resetPage();
     }
 
-    public function like(Activity $activity): void
-    {
-        Gate::authorize('likeActivityAsStudent', $activity);
-
-        $activity->likeBy($this->currentUser());
-    }
-
     public function unlike(Activity $activity): void
     {
         Gate::authorize('likeActivityAsStudent', $activity);
@@ -87,9 +80,13 @@ new class extends Component
                     'likedByUsers', fn (Builder $query) => $query->where('users.id', $user->id)
                 ))
                 ->with(['enrichmentActivity.category', 'user', 'secondaryUser'])
-                ->withExists([
-                    'likedByUsers as liked_by_current_user' => fn (Builder $query) => $query->where('users.id', $user->id),
-                ])
+                ->when(
+                    $this->showLikedOnly,
+                    fn (Builder $query) => $query->select('activities.*')->selectRaw('1 as liked_by_current_user'),
+                    fn (Builder $query) => $query->withExists([
+                        'likedByUsers as liked_by_current_user' => fn (Builder $query) => $query->where('users.id', $user->id),
+                    ])
+                )
                 ->orderBy('title')
                 ->orderBy('id')
                 ->paginate(15),
@@ -116,10 +113,12 @@ new class extends Component
 ?>
 
 <div class="flex flex-col gap-8">
-    <div class="flex flex-col gap-2">
-        <flux:heading size="xl" level="1">Attività</flux:heading>
-        <flux:subheading size="lg">Scopri le attività ed esprimi il tuo interesse.</flux:subheading>
-    </div>
+    <x-page-header
+        variant="soft"
+        eyebrow="Viga Special Week / studenti"
+        title="Attività"
+        description="Scopri le proposte, trova quelle che fanno per te e lascia un like per segnalarle."
+    />
 
     <flux:callout icon="information-circle" color="blue">
         <flux:callout.text>
@@ -132,7 +131,7 @@ new class extends Component
         <flux:field>
             <flux:label>Ricerca</flux:label>
             <flux:input
-                wire:model.live="search"
+                wire:model.live.debounce.300ms="search"
                 type="text"
                 placeholder="Cerca per titolo..."
                 icon="magnifying-glass"
@@ -199,23 +198,28 @@ new class extends Component
                     <flux:link :href="route('student.activities.show', $activity)" :aria-label="'Visualizza dettagli: ' . $activity->title" wire:navigate>
                         Visualizza dettagli
                     </flux:link>
-                    <flux:button
-                        type="button"
-                        variant="ghost"
-                        class="rounded-full"
-                        wire:click.preserve-scroll="{{ $activity->liked_by_current_user ? 'unlike' : 'like' }}({{ $activity->id }})"
-                        aria-label="Mi piace: {{ $activity->title }}"
-                        aria-pressed="{{ $activity->liked_by_current_user ? 'true' : 'false' }}"
-                        title="{{ $activity->liked_by_current_user ? 'Rimuovi like' : 'Metti like' }}"
-                    >
-                        <flux:icon.heart
-                            :variant="$activity->liked_by_current_user ? 'solid' : 'outline'"
-                            @class([
-                                'text-red-600 dark:text-red-400' => $activity->liked_by_current_user,
-                                'text-zinc-500 dark:text-zinc-400' => ! $activity->liked_by_current_user,
-                            ])
+                    @if ($showLikedOnly)
+                        <flux:button
+                            type="button"
+                            variant="ghost"
+                            class="rounded-full"
+                            wire:click.preserve-scroll="unlike({{ $activity->id }})"
+                            aria-label="Mi piace: {{ $activity->title }}"
+                            aria-pressed="true"
+                            title="Rimuovi like"
+                        >
+                            <flux:icon.heart
+                                variant="solid"
+                                class="text-red-600 dark:text-red-400"
+                            />
+                        </flux:button>
+                    @else
+                        <livewire:activity-like-button
+                            :activity="$activity"
+                            :liked-by-current-user="$activity->liked_by_current_user"
+                            :key="'activity-like-button-'.$activity->id"
                         />
-                    </flux:button>
+                    @endif
                 </div>
             </flux:card>
         @empty

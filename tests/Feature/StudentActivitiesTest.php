@@ -206,6 +206,7 @@ it('shows only the current student likes alongside the other filters', function 
     $otherStudent->likedActivities()->attach($otherLike);
 
     Livewire::actingAs($student)->test('pages::student.activities')
+        ->assertSeeLivewire('activity-like-button')
         ->set('search', 'Laboratorio')
         ->set('beneficiaries', TrackGroup::BIENNIO->value)
         ->set('categoryId', (string) $category->id)
@@ -213,6 +214,7 @@ it('shows only the current student likes alongside the other filters', function 
         ->assertSee('Laboratorio preferito')
         ->assertSee('Laboratorio di altri')
         ->set('showLikedOnly', true)
+        ->assertDontSeeLivewire('activity-like-button')
         ->assertSee('Laboratorio preferito')
         ->assertDontSee('Laboratorio di altri')
         ->assertDontSee('Corso preferito')
@@ -417,10 +419,25 @@ it('allows students to like enrichment activities', function () {
     $student->assignRole('student');
     $activity = Activity::factory()->create(['activity_type' => ActivityType::ENRICHMENT]);
 
-    Livewire::actingAs($student)->test('pages::student.activities')
-        ->call('like', $activity);
+    $component = Livewire::actingAs($student)->test('activity-like-button', [
+        'activity' => $activity,
+        'likedByCurrentUser' => false,
+    ])
+        ->assertSee('aria-pressed="false"', false)
+        ->call('like')
+        ->assertSet('likedByCurrentUser', true)
+        ->assertSee('aria-pressed="true"', false);
 
     $this->assertDatabaseHas('activity_likes', [
+        'activity_id' => $activity->id,
+        'user_id' => $student->id,
+    ]);
+
+    $component->call('unlike')
+        ->assertSet('likedByCurrentUser', false)
+        ->assertSee('aria-pressed="false"', false);
+
+    $this->assertDatabaseMissing('activity_likes', [
         'activity_id' => $activity->id,
         'user_id' => $student->id,
     ]);
@@ -431,13 +448,34 @@ it('forbids students from liking remedial activities', function () {
     $student->assignRole('student');
     $activity = Activity::factory()->create(['activity_type' => ActivityType::REMEDIAL]);
 
-    Livewire::actingAs($student)->test('pages::student.activities')
-        ->call('like', $activity)
+    Livewire::actingAs($student)->test('activity-like-button', [
+        'activity' => $activity,
+        'likedByCurrentUser' => false,
+    ])
+        ->call('like')
         ->assertForbidden();
 
     $this->assertDatabaseMissing('activity_likes', [
         'activity_id' => $activity->id,
         'user_id' => $student->id,
+    ]);
+});
+
+it('forbids teachers from liking enrichment activities through the card button', function () {
+    $teacher = User::factory()->create();
+    $teacher->assignRole('teacher');
+    $activity = Activity::factory()->create(['activity_type' => ActivityType::ENRICHMENT]);
+
+    Livewire::actingAs($teacher)->test('activity-like-button', [
+        'activity' => $activity,
+        'likedByCurrentUser' => false,
+    ])
+        ->call('like')
+        ->assertForbidden();
+
+    $this->assertDatabaseMissing('activity_likes', [
+        'activity_id' => $activity->id,
+        'user_id' => $teacher->id,
     ]);
 });
 
