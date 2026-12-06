@@ -2,14 +2,13 @@
 
 ## Alta priorità (funzionalità critiche)
 - Mettere un limite agli utenti attivi (campo last_activity in sessions inferiore a 10 minuti?). Aggiungere in impostazioni generali il selettore per abilitare/disabilitare la limitazione a x utenti contemporaneamente. Mostrare una pagina dove viene indicato che il limite è stato raggiunto.
+- Ottimizzare le pagine per carichi elevati (soprattutto dashboard e pagine studenti)
+- Funzione per impersonificazione di un utente
 - Migliorare e controllare funzionamento Orario (magari aggiungere orario studenti)
 - Orario nella pagina studenti
 - Orario nella pagina docenti
 - Aggiungere slot a disposizione (docenti)
-- Ottimizzare le pagine per carichi elevati (soprattutto dashboard e pagine studenti)
 - Riabilitare il divieto di comandi distruttivi in produzione su AppServiceProvider.php
-- Aggiungere pulsante per mettere una modalità "manutenzione" che blocca l'accesso agli studenti tramite SSO e mantiene solo l'accesso per gli amministratori
-- Funzione per impersonificazione di un utente
 - Implementare registro presenze
 
 ## Media priorità (funzionalità importanti ma non critiche)

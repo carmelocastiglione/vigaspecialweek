@@ -103,7 +103,7 @@ class User extends Authenticatable implements PasskeyUser
      */
     public function isAdmin(): bool
     {
-        return false; // TODO: Implement admin role logic
+        return $this->hasRole('admin');
     }
 
     /**
