@@ -2,7 +2,6 @@
 
 ## Alta priorità (funzionalità critiche)
 - Mettere un limite agli utenti attivi (campo last_activity in sessions inferiore a 10 minuti?). Aggiungere in impostazioni generali il selettore per abilitare/disabilitare la limitazione a x utenti contemporaneamente. Mostrare una pagina dove viene indicato che il limite è stato raggiunto.
-- Migliorare e controllare funzionamento Orario (magari aggiungere orario studenti)
 - Orario nella pagina studenti
 - Orario nella pagina docenti
 - Aggiungere slot a disposizione (docenti)

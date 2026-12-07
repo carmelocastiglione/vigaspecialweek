@@ -23,7 +23,7 @@ it('provides an administrator-only page and sidebar entry', function () {
     $this->get(route('admin.schedule'))->assertRedirect(route('login'));
     $this->actingAs($student)->get(route('admin.schedule'))->assertForbidden();
     $this->actingAs($this->admin)->get(route('admin.schedule'))->assertOk()
-        ->assertSee('Orario')->assertSee(route('admin.schedule'))->assertSee('Seleziona un elemento');
+        ->assertSee('Orario')->assertSee(route('admin.schedule'))->assertSee('Riepilogo')->assertSee('Nessuno slot disponibile');
 });
 
 it('shows slots and assignments by effective teacher, classroom and repetition', function () {
@@ -51,11 +51,11 @@ it('shows slots and assignments by effective teacher, classroom and repetition',
     $second = ActivityRepetitionSlot::factory()->create(['activity_repetition_id' => $otherRepetition->id, 'schedule_slot_id' => $monday->id, 'user_id' => $teacher->id, 'classroom_id' => $room->id]);
     $excluded = ActivityRepetitionSlot::factory()->create(['activity_repetition_id' => $repetition->id, 'schedule_slot_id' => $tuesday->id, 'user_id' => $otherTeacher->id]);
 
-    $board = Livewire::actingAs($this->admin)->test('pages::schedule.index')->set('selectedId', $teacher->id)
+    $board = Livewire::actingAs($this->admin)->test('pages::schedule.index')->set('view', 'teachers')->set('selectedId', $teacher->id)
         ->assertSee('Lunedì')->assertSee('Martedì')->assertSee('08:00–09:00')->assertSee('09:00–10:00')
         ->assertSee('Matematica')->assertSee('Gruppo A')->assertSee('Aula grande (A1)');
     expect($board->viewData('assignmentsBySlot')->flatten()->pluck('id')->all())->toBe([$first->id, $second->id]);
-    $secondaryBoard = Livewire::actingAs($this->admin)->test('pages::schedule.index')->set('selectedId', $secondaryTeacher->id)
+    $secondaryBoard = Livewire::actingAs($this->admin)->test('pages::schedule.index')->set('view', 'teachers')->set('selectedId', $secondaryTeacher->id)
         ->assertSee('Neri Paolo');
     expect($secondaryBoard->viewData('assignmentsBySlot')->flatten()->pluck('id')->all())->toBe([$first->id, $excluded->id]);
 
@@ -63,6 +63,160 @@ it('shows slots and assignments by effective teacher, classroom and repetition',
     expect($board->viewData('assignmentsBySlot')->flatten()->pluck('id')->all())->toBe([$first->id, $second->id]);
     $board->set('view', 'repetitions')->set('selectedId', $repetition->id);
     expect($board->viewData('assignmentsBySlot')->flatten()->pluck('id')->all())->toBe([$first->id, $excluded->id]);
+});
+
+it('shows Saturday only when a Saturday slot is configured', function () {
+    $teacher = User::factory()->create();
+    $teacher->assignRole('teacher');
+    ScheduleSlot::factory()->create(['day_of_week' => 1, 'slot_number' => 1]);
+
+    $board = Livewire::actingAs($this->admin)->test('pages::schedule.index')
+        ->set('view', 'teachers')
+        ->set('selectedId', $teacher->id)
+        ->assertSee('Lunedì')
+        ->assertSee('Venerdì')
+        ->assertDontSee('Sabato');
+
+    $saturday = ScheduleSlot::factory()->create(['day_of_week' => 6, 'slot_number' => 2, 'start_time' => '10:00:00', 'end_time' => '11:00:00']);
+    $board->refresh()
+        ->assertSee('Sabato')
+        ->assertSee('10:00–11:00')
+        ->assertSee('Assegna ripetizione: Sabato 10:00–11:00');
+
+    $saturday->delete();
+    $board->refresh()->assertDontSee('Sabato');
+});
+
+it('shows only assigned teachers and a clear message when the classroom is missing', function () {
+    $primaryTeacher = User::factory()->create(['name' => 'Laura', 'surname' => 'Verdi']);
+    $secondaryTeacher = User::factory()->create(['name' => 'Paolo', 'surname' => 'Neri']);
+    $repetition = ActivityRepetition::factory()->create();
+    $monday = ScheduleSlot::factory()->create(['day_of_week' => 1, 'slot_number' => 1]);
+    $tuesday = ScheduleSlot::factory()->create(['day_of_week' => 2, 'slot_number' => 1]);
+    $wednesday = ScheduleSlot::factory()->create(['day_of_week' => 3, 'slot_number' => 1]);
+    $room = Classroom::create(['internal_id' => 'A1', 'description' => 'Laboratorio']);
+    ActivityRepetitionSlot::factory()->create(['activity_repetition_id' => $repetition->id, 'schedule_slot_id' => $monday->id, 'user_id' => $primaryTeacher->id, 'secondary_user_id' => $secondaryTeacher->id, 'classroom_id' => $room->id]);
+    ActivityRepetitionSlot::factory()->create(['activity_repetition_id' => $repetition->id, 'schedule_slot_id' => $tuesday->id, 'user_id' => $primaryTeacher->id]);
+    ActivityRepetitionSlot::factory()->create(['activity_repetition_id' => $repetition->id, 'schedule_slot_id' => $wednesday->id, 'secondary_user_id' => $secondaryTeacher->id]);
+
+    Livewire::actingAs($this->admin)->test('pages::schedule.index')
+        ->set('view', 'repetitions')
+        ->set('selectedId', $repetition->id)
+        ->assertSeeHtml('<span>Verdi Laura · Neri Paolo</span>')
+        ->assertSeeHtml('<span>Verdi Laura</span>')
+        ->assertSeeHtml('<span>Neri Paolo</span>')
+        ->assertSeeHtml('<span>Laboratorio (A1)</span>')
+        ->assertSeeHtml('<span>Aula non assegnata</span>')
+        ->assertDontSee('Docenti:')
+        ->assertDontSee('Nessun secondo docente')
+        ->assertDontSee('Aula:');
+});
+
+it('shows compact slot totals and searchable details in the default summary', function () {
+    $teacher = User::factory()->create(['name' => 'Laura', 'surname' => 'Verdi']);
+    $room = Classroom::create(['internal_id' => 'A1', 'description' => 'Laboratorio']);
+    $monday = ScheduleSlot::factory()->create(['day_of_week' => 1, 'slot_number' => 1, 'start_time' => '08:00:00', 'end_time' => '09:00:00']);
+    $tuesday = ScheduleSlot::factory()->create(['day_of_week' => 2, 'slot_number' => 1]);
+    $math = Activity::factory()->create(['title' => 'Matematica', 'user_id' => $teacher->id]);
+    $science = Activity::factory()->create(['title' => 'Scienze']);
+    $mathGroup = ActivityRepetition::factory()->create(['activity_id' => $math->id, 'name' => 'Gruppo A', 'max_students' => 12]);
+    $scienceGroup = ActivityRepetition::factory()->create(['activity_id' => $science->id, 'name' => 'Gruppo B', 'max_students' => 18]);
+    $first = ActivityRepetitionSlot::factory()->create(['activity_repetition_id' => $mathGroup->id, 'schedule_slot_id' => $monday->id, 'classroom_id' => $room->id]);
+    ActivityRepetitionSlot::factory()->create(['activity_repetition_id' => $scienceGroup->id, 'schedule_slot_id' => $monday->id]);
+    $other = ActivityRepetitionSlot::factory()->create(['schedule_slot_id' => $tuesday->id]);
+
+    $board = Livewire::actingAs($this->admin)->test('pages::schedule.index')
+        ->assertSet('view', 'summary')
+        ->assertSee('2 potenziamento (0/30)')
+        ->assertSee('0 rinforzo (0/0)')
+        ->assertSee('30 posti selezionabili')
+        ->assertSee('1 assegnazione incompleta')
+        ->assertDontSee('Matematica')
+        ->call('openDetails', $monday->id)
+        ->assertSet('showDetails', true)
+        ->assertSee('Lunedì · 08:00–09:00')
+        ->assertSee('Matematica')->assertSee('Scienze')
+        ->assertSee('Verdi Laura')->assertSee('Laboratorio (A1)')
+        ->assertSee('Docente non assegnato')->assertSee('Aula non assegnata')
+        ->set('detailsSearch', 'verdi')
+        ->assertSee('Matematica')->assertDontSee('Scienze')
+        ->set('detailsSearch', 'inesistente')
+        ->assertSee('Nessuna attività trovata.');
+
+    expect(fn () => $board->call('openAssignment', $other->id))->toThrow(ModelNotFoundException::class);
+    $board->set('detailsSearch', '')
+        ->call('openAssignment', $first->id)
+        ->assertSet('showDetails', false)
+        ->assertSet('showEditor', true)
+        ->assertSet('editorAssignmentId', $first->id);
+    $mathGroup->update(['max_students' => 14]);
+    $board->dispatch('schedule-updated')
+        ->assertSet('showEditor', false)
+        ->assertSee('32 posti selezionabili')
+        ->call('openDetails', $tuesday->id)
+        ->assertSet('detailsSearch', '')
+        ->call('openSlot', $tuesday->id)
+        ->assertSet('showDetails', false)
+        ->assertSet('showEditor', true)
+        ->assertSee('Nuova assegnazione')
+        ->set('editorRepetitionId', $mathGroup->id)
+        ->assertSee('Assegna uno slot');
+});
+
+it('counts incomplete assignments when a classroom or both teachers are missing', function () {
+    $teacher = User::factory()->create();
+    $room = Classroom::create(['description' => 'Aula A']);
+    $slot = ScheduleSlot::factory()->create(['day_of_week' => 1, 'slot_number' => 1]);
+    $emptySlot = ScheduleSlot::factory()->create(['day_of_week' => 2, 'slot_number' => 1]);
+    ActivityRepetitionSlot::factory()->create(['schedule_slot_id' => $slot->id, 'user_id' => $teacher->id]);
+    ActivityRepetitionSlot::factory()->create(['schedule_slot_id' => $slot->id, 'classroom_id' => $room->id]);
+    ActivityRepetitionSlot::factory()->create(['schedule_slot_id' => $slot->id, 'secondary_user_id' => $teacher->id, 'classroom_id' => $room->id]);
+
+    Livewire::actingAs($this->admin)->test('pages::schedule.index')
+        ->assertSee('3 potenziamento (0/60)')
+        ->assertSee('2 assegnazioni incomplete')
+        ->assertSee('0 potenziamento (0/0)')
+        ->assertSee('0 posti selezionabili')
+        ->call('openDetails', $emptySlot->id)
+        ->assertSee('Nessuna attività assegnata a questo slot.')
+        ->set('showDetails', false)
+        ->assertSet('detailsSlotId', null);
+});
+
+it('counts enrollments by activity type, available enrichment places and distinct unassigned students per slot', function () {
+    $students = User::factory()->count(4)->create();
+    $students->each(fn (User $student) => $student->assignRole('student'));
+    $monday = ScheduleSlot::factory()->create(['day_of_week' => 1, 'slot_number' => 1]);
+    $tuesday = ScheduleSlot::factory()->create(['day_of_week' => 2, 'slot_number' => 1]);
+    $enrichment = Activity::factory()->create(['activity_type' => ActivityType::ENRICHMENT]);
+    $remedial = Activity::factory()->create(['activity_type' => ActivityType::REMEDIAL]);
+    $fullGroup = ActivityRepetition::factory()->create(['activity_id' => $enrichment->id, 'max_students' => 2]);
+    $availableGroup = ActivityRepetition::factory()->create(['activity_id' => $enrichment->id, 'max_students' => 4]);
+    $remedialGroup = ActivityRepetition::factory()->create(['activity_id' => $remedial->id, 'max_students' => 10]);
+    $fullGroup->students()->attach($students->take(3)->modelKeys());
+    $availableGroup->students()->attach($students[0]->id);
+    $remedialGroup->students()->attach([$students[1]->id, $this->admin->id]);
+    ActivityRepetitionSlot::factory()->create(['activity_repetition_id' => $fullGroup->id, 'schedule_slot_id' => $monday->id]);
+    ActivityRepetitionSlot::factory()->create(['activity_repetition_id' => $availableGroup->id, 'schedule_slot_id' => $monday->id]);
+    ActivityRepetitionSlot::factory()->create(['activity_repetition_id' => $remedialGroup->id, 'schedule_slot_id' => $monday->id]);
+    ActivityRepetitionSlot::factory()->create(['activity_repetition_id' => $remedialGroup->id, 'schedule_slot_id' => $tuesday->id]);
+
+    $board = Livewire::actingAs($this->admin)->test('pages::schedule.index')
+        ->assertSeeInOrder([
+            '2 potenziamento (4/6)',
+            '1 rinforzo (2/10)',
+            '3 posti selezionabili',
+            '1 studente da allocare',
+            '0 potenziamento (0/0)',
+            '1 rinforzo (2/10)',
+            '3 studenti da allocare',
+        ]);
+
+    $availableGroup->students()->attach($students[3]->id);
+    $board->refresh()
+        ->assertSee('2 potenziamento (5/6)')
+        ->assertSee('2 posti selezionabili')
+        ->assertSee('0 studenti da allocare');
 });
 
 it('opens an editor with the selected slot and resource and restricts editing to visible assignments', function () {
@@ -101,6 +255,39 @@ it('opens an editor with the selected slot and resource and restricts editing to
     ])->assertSet('editingId', $assignment->id)->assertSet('classroomId', $room->id);
 });
 
+it('links to the correct student management page when editing an assignment', function (ActivityType $type, string $view, string $routePrefix) {
+    $teacher = User::factory()->create();
+    $teacher->assignRole('teacher');
+    $room = Classroom::create(['description' => 'Aula A']);
+    $activity = Activity::factory()->create(['activity_type' => $type, 'user_id' => $teacher->id]);
+    $repetition = ActivityRepetition::factory()->create(['activity_id' => $activity->id]);
+    $slot = ScheduleSlot::factory()->create();
+    $assignment = ActivityRepetitionSlot::factory()->create(['activity_repetition_id' => $repetition->id, 'schedule_slot_id' => $slot->id, 'classroom_id' => $room->id]);
+    $url = route($routePrefix.'.repetitions.students', [$activity, $repetition]);
+
+    $board = Livewire::actingAs($this->admin)->test('pages::schedule.index')
+        ->set('view', $view);
+    if ($view === 'summary') {
+        $board->call('openDetails', $slot->id);
+    } else {
+        $board->set('selectedId', match ($view) {
+            'teachers' => $teacher->id,
+            'classrooms' => $room->id,
+            'repetitions' => $repetition->id,
+        });
+    }
+
+    $board->call('openAssignment', $assignment->id)
+        ->assertSee('Gestisci studenti')
+        ->assertSee($url);
+    $this->actingAs($this->admin)->get($url)->assertOk();
+})->with([
+    'summary enrichment' => [ActivityType::ENRICHMENT, 'summary', 'enrichment-activities'],
+    'teacher remedial' => [ActivityType::REMEDIAL, 'teachers', 'remedial-activities'],
+    'classroom enrichment' => [ActivityType::ENRICHMENT, 'classrooms', 'enrichment-activities'],
+    'repetition remedial' => [ActivityType::REMEDIAL, 'repetitions', 'remedial-activities'],
+]);
+
 it('saves and deletes from the embedded editor while notifying the board', function () {
     $teacher = User::factory()->create();
     $teacher->assignRole('teacher');
@@ -130,7 +317,7 @@ it('reauthorizes later board actions', function () {
     $teacher = User::factory()->create();
     $teacher->assignRole('teacher');
     $slot = ScheduleSlot::factory()->create();
-    $board = Livewire::actingAs($this->admin)->test('pages::schedule.index')->set('selectedId', $teacher->id);
+    $board = Livewire::actingAs($this->admin)->test('pages::schedule.index')->set('view', 'teachers')->set('selectedId', $teacher->id);
     $this->admin->removeRole('admin');
     $board->call('openSlot', $slot->id)->assertForbidden();
 });

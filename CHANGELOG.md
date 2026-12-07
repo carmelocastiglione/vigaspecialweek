@@ -2,6 +2,8 @@
 
 2026-12-07:
 - Aggiunta la possibilità di scegliere se rendere pubbliche le pagine scelta like, segnalazioni, orari
+- La pagina delle attività del docente adesso mostra solo le attività di potenziamento proposte
+- Miglioramenti alla pagina orario admin
 
 2026-12-06:
 - Migliorata pagina assegnazione studente a ripetizione: facilitata la ricerca tramite filtri, evidenziati gli studenti segnalati

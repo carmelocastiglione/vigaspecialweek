@@ -59,7 +59,6 @@ new class extends Component
                     wire:key="publication-{{ $key }}"
                 />
             @endforeach
-            <flux:text size="sm">Le pagine orario per docenti e studenti saranno disponibili in futuro.</flux:text>
         </div>
     </x-pages::settings.admin.layout>
 </section>

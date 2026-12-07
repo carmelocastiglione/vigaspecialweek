@@ -1,7 +1,9 @@
 <?php
 
+use App\Enums\ActivityType;
 use App\Models\Activity;
 use App\Services\SettingsService;
+use Illuminate\Database\Eloquent\Builder;
 use Livewire\Component;
 use Livewire\WithPagination;
 
@@ -19,7 +21,10 @@ new class extends Component
     {
         return [
             'activities' => Activity::query()
-                ->where('user_id', auth()->id())
+                ->where('activity_type', ActivityType::ENRICHMENT->value)
+                ->where(fn (Builder $query) => $query
+                    ->where('user_id', auth()->id())
+                    ->orWhere('secondary_user_id', auth()->id()))
                 ->withCount('likedByUsers')
                 ->orderBy('title')
                 ->orderBy('id')
@@ -33,8 +38,8 @@ new class extends Component
     <x-page-header
         variant="soft"
         eyebrow="Area docente / attività"
-        title="Le mie attività"
-        description="Le attività che hai proposto e i like ricevuti."
+        title="Attività proposte"
+        description="Le attività di potenziamento che hai proposto e i like ricevuti."
     />
 
     <div class="grid gap-4 md:grid-cols-2 xl:grid-cols-3">
@@ -47,7 +52,7 @@ new class extends Component
                 </span>
             </flux:card>
         @empty
-            <flux:text>Nessuna attività proposta.</flux:text>
+            <flux:text>Nessuna attività di potenziamento proposta.</flux:text>
         @endforelse
     </div>
 

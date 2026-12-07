@@ -38,7 +38,7 @@
                     @endif
                     @if ($likesPublished)
                     <flux:sidebar.item icon="book-open" :href="route('teacher.activities')" :current="request()->routeIs('teacher.activities*')" wire:navigate>
-                        Le mie attività
+                        Attività proposte
                     </flux:sidebar.item>
                     @endif
                 </flux:sidebar.group>

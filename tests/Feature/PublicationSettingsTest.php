@@ -127,7 +127,9 @@ it('shows publication states to admins and hides unpublished features from user 
         ->assertSeeText('Orario studenti: non pubblicato.')
         ->assertSee('var(--color-green-50)', false)
         ->assertSee('var(--color-yellow-50)', false)
-        ->assertSeeText('Le pagine orario per docenti e studenti saranno disponibili in futuro.');
+        ->assertDontSeeText('Le pagine orario per docenti e studenti saranno disponibili in futuro.');
+    $this->get(route('settings.admin.publication'))
+        ->assertDontSeeText('Le pagine orario per docenti e studenti saranno disponibili in futuro.');
     $settings->set(SettingsService::LIKES_PUBLISHED, true);
     $settings->set(SettingsService::RECOMMENDATIONS_PUBLISHED, true);
     $this->get(route('admin.likes'))->assertSeeText('Like alle attività: pubblicazione attiva.')
