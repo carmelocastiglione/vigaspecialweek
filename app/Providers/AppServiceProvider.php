@@ -67,6 +67,9 @@ class AppServiceProvider extends ServiceProvider
             $view->with([
                 'likesPublished' => $settings->isPublished(SettingsService::LIKES_PUBLISHED),
                 'recommendationsPublished' => $settings->isPublished(SettingsService::RECOMMENDATIONS_PUBLISHED),
+                'teacherSchedulePublished' => $settings->isPublished(SettingsService::TEACHER_SCHEDULE_PUBLISHED),
+                'studentSchedulePublished' => $settings->isPublished(SettingsService::STUDENT_SCHEDULE_PUBLISHED),
+                'courseSelectionPublished' => $settings->isPublished(SettingsService::COURSE_SELECTION_PUBLISHED),
             ]);
         });
     }

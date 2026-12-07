@@ -4,6 +4,8 @@ namespace App\Models;
 
 use Database\Factories\ActivityRepetitionSlotFactory;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
+use Illuminate\Database\Eloquent\Attributes\Scope;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
@@ -64,6 +66,31 @@ class ActivityRepetitionSlot extends Model
     public function secondaryUser(): BelongsTo
     {
         return $this->belongsTo(User::class, 'secondary_user_id');
+    }
+
+    #[Scope]
+    protected function forTeacher(Builder $query, int $teacherId): void
+    {
+        $query->where(function (Builder $query) use ($teacherId): void {
+            $query->where('user_id', $teacherId)
+                ->orWhere('secondary_user_id', $teacherId)
+                ->orWhere(function (Builder $query) use ($teacherId): void {
+                    $query->whereNull('user_id')->whereHas('activityRepetition', function (Builder $query) use ($teacherId): void {
+                        $query->where('user_id', $teacherId)
+                            ->orWhere(function (Builder $query) use ($teacherId): void {
+                                $query->whereNull('user_id')->whereHas('activity', fn (Builder $query) => $query->where('user_id', $teacherId));
+                            });
+                    });
+                })
+                ->orWhere(function (Builder $query) use ($teacherId): void {
+                    $query->whereNull('secondary_user_id')->whereHas('activityRepetition', function (Builder $query) use ($teacherId): void {
+                        $query->where('secondary_user_id', $teacherId)
+                            ->orWhere(function (Builder $query) use ($teacherId): void {
+                                $query->whereNull('secondary_user_id')->whereHas('activity', fn (Builder $query) => $query->where('secondary_user_id', $teacherId));
+                            });
+                    });
+                });
+        });
     }
 
     /** Docente dello slot, della ripetizione o dell'attività, in ordine di priorità. */

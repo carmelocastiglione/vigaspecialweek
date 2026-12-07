@@ -19,17 +19,29 @@
                         {{ __('Dashboard') }}
                     </flux:sidebar.item>
                 </flux:sidebar.group>
-                @if ($likesPublished)
+                @if ($likesPublished || $studentSchedulePublished || $courseSelectionPublished)
                 @role('student')
                 <flux:sidebar.group :heading="__('Student Menu')" class="grid">
+                    @if ($likesPublished)
                     <flux:sidebar.item icon="book-open" :href="route('student.activities')" :current="request()->routeIs('student.activities*')" wire:navigate>
                         Attività
                     </flux:sidebar.item>
+                    @endif
+                    @if ($courseSelectionPublished)
+                    <flux:sidebar.item icon="clipboard-document-list" :href="route('student.course-selection')" :current="request()->routeIs('student.course-selection')" wire:navigate>
+                        Scelta corsi
+                    </flux:sidebar.item>
+                    @endif
+                    @if ($studentSchedulePublished)
+                    <flux:sidebar.item icon="calendar-days" :href="route('student.schedule')" :current="request()->routeIs('student.schedule')" wire:navigate>
+                        Il mio orario
+                    </flux:sidebar.item>
+                    @endif
                 </flux:sidebar.group>
                 @endrole
                 @endif
                 @role('teacher')
-                @if ($likesPublished || $recommendationsPublished)
+                @if ($likesPublished || $recommendationsPublished || $teacherSchedulePublished)
                 <flux:sidebar.group heading="Menu docente" class="grid">
                     @if ($recommendationsPublished)
                     <flux:sidebar.item icon="user-group" :href="route('teacher.classes')" :current="request()->routeIs('teacher.classes*')" wire:navigate>
@@ -39,6 +51,11 @@
                     @if ($likesPublished)
                     <flux:sidebar.item icon="book-open" :href="route('teacher.activities')" :current="request()->routeIs('teacher.activities*')" wire:navigate>
                         Attività proposte
+                    </flux:sidebar.item>
+                    @endif
+                    @if ($teacherSchedulePublished)
+                    <flux:sidebar.item icon="calendar-days" :href="route('teacher.schedule')" :current="request()->routeIs('teacher.schedule')" wire:navigate>
+                        Il mio orario
                     </flux:sidebar.item>
                     @endif
                 </flux:sidebar.group>

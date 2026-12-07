@@ -150,7 +150,7 @@ it('shows the teacher menu only when at least one of its features is published',
     $settings = app(SettingsService::class);
     $settings->set(SettingsService::LIKES_PUBLISHED, $likes);
     $settings->set(SettingsService::RECOMMENDATIONS_PUBLISHED, $recommendations);
-    $settings->set(SettingsService::TEACHER_SCHEDULE_PUBLISHED, true);
+    $settings->set(SettingsService::TEACHER_SCHEDULE_PUBLISHED, false);
 
     $response = $this->actingAs($teacher)->get(route('dashboard'))->assertOk();
     if ($likes || $recommendations) {

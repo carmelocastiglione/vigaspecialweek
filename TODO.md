@@ -2,14 +2,21 @@
 
 ## Alta priorità (funzionalità critiche)
 - Mettere un limite agli utenti attivi (campo last_activity in sessions inferiore a 10 minuti?). Aggiungere in impostazioni generali il selettore per abilitare/disabilitare la limitazione a x utenti contemporaneamente. Mostrare una pagina dove viene indicato che il limite è stato raggiunto.
-- Orario nella pagina studenti
-- Orario nella pagina docenti
+- Controllare che nella selezione delle ripetizioni, venga selezionata una ripetizione che non sia in sovrapposizione con altre attività già assegnate allo studente (indicalo nella lista dei corsi per lo studente)
+- Mettere in cima alla lista i corsi preferiti dagli studenti
+- Aggiungere "Assegnami ad un corso disponibile scelto dallo staff" come opzione per gli studenti
+- Ottimizzazione orario docenti e studenti per ricerche di massa
+- Ulteriore ottimizzazione pagina scelta attività
+- Ottimizzazione pagina scelta corso per gli studenti (esempio: evitare di assegnare nello stesso momento più studenti allo stesso corso se i posti sono limitati)
+- In orario admin, togliere l'assegnazione della stessa ripetizione allo stesso slot
+- In admin, pagina per assegnare gli studenti non assegnati a nessun corso
 - Aggiungere slot a disposizione (docenti)
 - Riabilitare il divieto di comandi distruttivi in produzione su AppServiceProvider.php
 - Implementare registro presenze
 
 ## Media priorità (funzionalità importanti ma non critiche)
 - Sistema di notifiche e/o messaggi in piattaforma
+- Miglioramenti lato orario docenti (esempio: quando assegno un docente ad uno slot, voglio vedere prima le ripetizioni già assegnate a quello slot)
 - Controllare gli svuotamenti nella pagina import (pare che non funzioni per potenziamenti e forse rinforzi, bloccandoli)
 - Aggiungere pulsante per abilitare/disabilitare il login per gli studenti
 - Abilitare il login degli studenti solo dopo una data

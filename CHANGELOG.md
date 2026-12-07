@@ -4,6 +4,8 @@
 - Aggiunta la possibilità di scegliere se rendere pubbliche le pagine scelta like, segnalazioni, orari
 - La pagina delle attività del docente adesso mostra solo le attività di potenziamento proposte
 - Miglioramenti alla pagina orario admin
+- Pagine orario per docenti e studenti
+- Pagina scelta corsi studenti con orario personale e modale per la scelta dei corsi negli slot liberi
 
 2026-12-06:
 - Migliorata pagina assegnazione studente a ripetizione: facilitata la ricerca tramite filtri, evidenziati gli studenti segnalati

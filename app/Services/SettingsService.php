@@ -16,6 +16,8 @@ class SettingsService
 
     public const STUDENT_SCHEDULE_PUBLISHED = 'student_schedule_published';
 
+    public const COURSE_SELECTION_PUBLISHED = 'course_selection_published';
+
     public function get(string $key, mixed $default = null): mixed
     {
         return Setting::query()->where('key', $key)->first()->value ?? $default;

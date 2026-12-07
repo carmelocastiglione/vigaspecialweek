@@ -11,6 +11,7 @@ new class extends Component
         SettingsService::RECOMMENDATIONS_PUBLISHED => 'Segnalazioni rinforzo',
         SettingsService::TEACHER_SCHEDULE_PUBLISHED => 'Orario docenti',
         SettingsService::STUDENT_SCHEDULE_PUBLISHED => 'Orario studenti',
+        SettingsService::COURSE_SELECTION_PUBLISHED => 'Scelta corsi studenti',
     ];
 
     public function boot(): void

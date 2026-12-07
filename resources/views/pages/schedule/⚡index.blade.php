@@ -75,27 +75,8 @@ new class extends Component
         return ActivityRepetitionSlot::query()
             ->whereHas('activityRepetition.activity', fn (Builder $query) => $query->whereIn('activity_type', [ActivityType::REMEDIAL->value, ActivityType::ENRICHMENT->value]))
             ->when($this->view === 'teachers', function (Builder $query): void {
-                $teacherId = $this->selectedId;
-                $query->where(function (Builder $query) use ($teacherId): void {
-                    $query->where('user_id', $teacherId)
-                        ->orWhere('secondary_user_id', $teacherId)
-                        ->orWhere(function (Builder $query) use ($teacherId): void {
-                            $query->whereNull('user_id')->whereHas('activityRepetition', function (Builder $query) use ($teacherId): void {
-                                $query->where('user_id', $teacherId)
-                                    ->orWhere(function (Builder $query) use ($teacherId): void {
-                                        $query->whereNull('user_id')->whereHas('activity', fn (Builder $query) => $query->where('user_id', $teacherId));
-                                    });
-                            });
-                        })
-                        ->orWhere(function (Builder $query) use ($teacherId): void {
-                            $query->whereNull('secondary_user_id')->whereHas('activityRepetition', function (Builder $query) use ($teacherId): void {
-                                $query->where('secondary_user_id', $teacherId)
-                                    ->orWhere(function (Builder $query) use ($teacherId): void {
-                                        $query->whereNull('secondary_user_id')->whereHas('activity', fn (Builder $query) => $query->where('secondary_user_id', $teacherId));
-                                    });
-                            });
-                        });
-                });
+                abort_if($this->selectedId === null, 404);
+                $query->forTeacher($this->selectedId);
             })
             ->when($this->view === 'classrooms', fn (Builder $query) => $query->where('classroom_id', $this->selectedId))
             ->when($this->view === 'repetitions', fn (Builder $query) => $query->where('activity_repetition_id', $this->selectedId));

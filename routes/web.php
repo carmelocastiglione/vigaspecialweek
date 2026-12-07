@@ -25,11 +25,14 @@ Route::post('/impersonation/stop', [ImpersonationController::class, 'destroy'])
     ->name('admin.impersonate.stop');
 
 Route::middleware(['auth', 'verified', 'role:student'])->group(function () {
+    Route::livewire('/student/course-selection', 'pages::student.course-selection')->name('student.course-selection');
+    Route::livewire('/student/schedule', 'pages::student.schedule')->name('student.schedule');
     Route::livewire('/student/activities', 'pages::student.activities')->name('student.activities');
     Route::livewire('/student/activities/{activity}', 'pages::student.activity-details')->name('student.activities.show');
 });
 
 Route::middleware(['auth', 'verified', 'role:teacher'])->group(function () {
+    Route::livewire('/teacher/schedule', 'pages::teacher.schedule')->name('teacher.schedule');
     Route::livewire('/teacher/classes', 'pages::teacher.classes')->name('teacher.classes');
     Route::livewire('/teacher/classes/{assignment}', 'pages::teacher.class-details')->whereNumber('assignment')->name('teacher.classes.show');
     Route::livewire('/teacher/activities', 'pages::teacher.activities')->name('teacher.activities');
