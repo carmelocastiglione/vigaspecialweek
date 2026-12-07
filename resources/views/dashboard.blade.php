@@ -216,6 +216,7 @@
         @else
             <div class="grid gap-6 lg:grid-cols-2">
                 @role('teacher')
+                    @if ($recommendationsPublished)
                     {{-- Le classi e le segnalazioni riguardano soltanto il docente autenticato. --}}
                     <section aria-labelledby="dashboard-classes" class="min-w-0">
                         <flux:card class="h-full rounded-3xl border-violet-100 dark:border-zinc-700">
@@ -236,7 +237,9 @@
                             </ul>
                         </flux:card>
                     </section>
+                    @endif
 
+                    @if ($likesPublished)
                     {{-- Mostra i like sulle attività proposte dal docente, senza includere altri autori. --}}
                     <section aria-labelledby="dashboard-teacher-activities" class="min-w-0">
                         <flux:card class="h-full rounded-3xl border-violet-100 dark:border-zinc-700">
@@ -254,9 +257,11 @@
                             </ul>
                         </flux:card>
                     </section>
+                    @endif
                 @endrole
 
                 @role('student')
+                    @if ($likesPublished)
                     {{-- Le preferenze sono personali e non includono i like degli altri studenti. --}}
                     <section aria-labelledby="dashboard-favorites" class="min-w-0">
                         <flux:card class="h-full rounded-3xl border-violet-100 dark:border-zinc-700">
@@ -280,6 +285,7 @@
                             </ul>
                         </flux:card>
                     </section>
+                    @endif
                 @endrole
             </div>
         @endrole

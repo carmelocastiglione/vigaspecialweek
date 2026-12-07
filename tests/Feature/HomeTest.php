@@ -4,6 +4,7 @@ use App\Enums\ActivityType;
 use App\Models\Activity;
 use App\Models\Faq;
 use App\Models\User;
+use App\Services\SettingsService;
 
 test('la homepage è accessibile a tutti', function () {
     $response = $this->get(route('home'));
@@ -31,6 +32,7 @@ test('guest users vedono il link attività disponibili', function () {
 });
 
 test('i pulsanti delle attività nella homepage portano alla pagina studenti', function () {
+    app(SettingsService::class)->set(SettingsService::LIKES_PUBLISHED, true);
     $response = $this->get(route('home'));
 
     expect(substr_count($response->getContent(), 'href="'.route('student.activities').'"'))->toBe(2);

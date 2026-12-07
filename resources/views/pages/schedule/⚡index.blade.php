@@ -6,6 +6,7 @@ use App\Models\ActivityRepetitionSlot;
 use App\Models\Classroom;
 use App\Models\ScheduleSlot;
 use App\Models\User;
+use App\Services\SettingsService;
 use Illuminate\Database\Eloquent\Builder;
 use Livewire\Attributes\Locked;
 use Livewire\Attributes\On;
@@ -143,6 +144,8 @@ new class extends Component
             : null;
 
         return [
+            'teacherSchedulePublished' => app(SettingsService::class)->isPublished(SettingsService::TEACHER_SCHEDULE_PUBLISHED),
+            'studentSchedulePublished' => app(SettingsService::class)->isPublished(SettingsService::STUDENT_SCHEDULE_PUBLISHED),
             'resource' => $resource,
             'teachers' => $this->view === 'teachers' ? User::query()->teachers()->orderBy('surname')->orderBy('name')->get() : collect(),
             'classrooms' => $this->view === 'classrooms' ? Classroom::query()->orderBy('description')->get()->sortBy(fn (Classroom $classroom) => mb_strtolower(filled($classroom->internal_id) ? $classroom->internal_id : $classroom->description)) : collect(),
@@ -161,6 +164,10 @@ new class extends Component
         <flux:heading size="xl" level="1">Orario</flux:heading>
         <flux:subheading size="lg">Consulta e modifica la pianificazione per docente, aula o ripetizione.</flux:subheading>
     </div>
+
+    @include('partials.publication-status', ['label' => 'Orario docenti', 'published' => $teacherSchedulePublished])
+    @include('partials.publication-status', ['label' => 'Orario studenti', 'published' => $studentSchedulePublished])
+    <flux:text size="sm">Le pagine orario per docenti e studenti saranno disponibili in futuro.</flux:text>
 
     <flux:card class="grid gap-4 md:grid-cols-2">
         <flux:select wire:model.live="view" label="Vista">

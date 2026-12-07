@@ -1,6 +1,7 @@
 <?php
 
 use App\Models\Activity;
+use App\Services\SettingsService;
 use Livewire\Component;
 use Livewire\WithPagination;
 
@@ -8,9 +9,10 @@ new class extends Component
 {
     use WithPagination;
 
-    public function boot(): void
+    public function boot(SettingsService $settings): void
     {
         abort_unless(auth()->user()?->hasRole('teacher'), 403);
+        abort_unless($settings->isPublished(SettingsService::LIKES_PUBLISHED), 403);
     }
 
     public function with(): array

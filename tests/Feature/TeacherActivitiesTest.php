@@ -2,12 +2,14 @@
 
 use App\Models\Activity;
 use App\Models\User;
+use App\Services\SettingsService;
 use Database\Seeders\RoleAndPermissionSeeder;
 use Illuminate\Database\Eloquent\Factories\Sequence;
 use Livewire\Livewire;
 
 beforeEach(function () {
     $this->seed(RoleAndPermissionSeeder::class);
+    app(SettingsService::class)->set(SettingsService::LIKES_PUBLISHED, true);
 });
 
 it('shows only activities proposed by the teacher with the correct number of likes', function () {

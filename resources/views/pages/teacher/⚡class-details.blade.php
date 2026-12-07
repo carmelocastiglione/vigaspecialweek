@@ -3,6 +3,7 @@
 use App\Models\StudentProfile;
 use App\Models\TeachingAssignment;
 use App\Models\User;
+use App\Services\SettingsService;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Support\Facades\DB;
 use Livewire\Attributes\Locked;
@@ -13,9 +14,10 @@ new class extends Component
     #[Locked]
     public int $assignmentId;
 
-    public function boot(): void
+    public function boot(SettingsService $settings): void
     {
         abort_unless(auth()->user()?->hasRole('teacher'), 403);
+        abort_unless($settings->isPublished(SettingsService::RECOMMENDATIONS_PUBLISHED), 403);
     }
 
     public function mount(int $assignment): void

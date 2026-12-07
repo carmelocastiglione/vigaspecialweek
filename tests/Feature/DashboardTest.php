@@ -13,8 +13,14 @@ use App\Models\Subject;
 use App\Models\TeacherProfile;
 use App\Models\TeachingAssignment;
 use App\Models\User;
+use App\Services\SettingsService;
 use Database\Seeders\RoleAndPermissionSeeder;
 use Spatie\Permission\Models\Role;
+
+beforeEach(function () {
+    app(SettingsService::class)->set(SettingsService::LIKES_PUBLISHED, true);
+    app(SettingsService::class)->set(SettingsService::RECOMMENDATIONS_PUBLISHED, true);
+});
 
 test('guests are redirected to the login page', function () {
     $response = $this->get(route('dashboard'));

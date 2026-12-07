@@ -2,6 +2,7 @@
 
 use App\Models\Activity;
 use App\Models\User;
+use App\Services\SettingsService;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Gate;
 use Livewire\Component;
@@ -9,6 +10,11 @@ use Livewire\Component;
 new class extends Component
 {
     public Activity $activity;
+
+    public function boot(SettingsService $settings): void
+    {
+        abort_unless($settings->isPublished(SettingsService::LIKES_PUBLISHED), 403);
+    }
 
     public function mount(Activity $activity): void
     {

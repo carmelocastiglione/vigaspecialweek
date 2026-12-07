@@ -1,5 +1,8 @@
 # Changelog
 
+2026-12-07:
+- Aggiunta la possibilità di scegliere se rendere pubbliche le pagine scelta like, segnalazioni, orari
+
 2026-12-06:
 - Migliorata pagina assegnazione studente a ripetizione: facilitata la ricerca tramite filtri, evidenziati gli studenti segnalati
 - Aggiunta modalità "manutenzione" che permette ai soli amministratori di utilizzare la piattaforma

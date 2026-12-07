@@ -53,7 +53,7 @@
               </a>
             @endauth
 
-            @if (Route::has('student.activities'))
+            @if ($likesPublished && Route::has('student.activities'))
               <a href="{{ route('student.activities') }}" class="px-8 py-4 text-base font-semibold rounded-lg border-2 border-purple-400 text-purple-300 hover:bg-purple-400/10 transition-all">
                 Scopri le attività
               </a>
@@ -152,7 +152,7 @@
 
       <!-- CTA Button -->
       <div class="mt-16 text-center">
-        @if (Route::has('student.activities'))
+        @if ($likesPublished && Route::has('student.activities'))
           <a href="{{ route('student.activities') }}" class="inline-flex items-center justify-center px-8 py-4 text-base font-semibold rounded-lg bg-gradient-to-r from-purple-600 to-pink-600 text-white hover:from-purple-700 hover:to-pink-700 transition-all shadow-lg hover:shadow-2xl">
             Visualizza tutte le attività
           </a>

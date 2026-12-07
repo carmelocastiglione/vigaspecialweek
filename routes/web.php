@@ -40,6 +40,7 @@ Route::middleware(['auth', 'verified', 'role:admin'])->prefix('admin')->group(fu
     Route::livewire('/schedule', 'pages::schedule.index')->name('admin.schedule');
     // Impostazioni amministrative
     Route::livewire('/settings', 'pages::settings.admin.index')->name('settings.admin.index');
+    Route::livewire('/settings/publication', 'pages::settings.admin.publication')->name('settings.admin.publication');
     Route::livewire('/settings/deadlines', 'pages::settings.admin.deadlines')->name('settings.admin.deadlines');
     Route::livewire('/settings/faqs', 'pages::settings.admin.faqs')->name('settings.admin.faqs');
     Route::livewire('/settings/slots', 'pages::settings.admin.slots')->name('settings.admin.slots');

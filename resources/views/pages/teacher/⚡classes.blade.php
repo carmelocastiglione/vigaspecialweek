@@ -1,15 +1,17 @@
 <?php
 
 use App\Models\TeachingAssignment;
+use App\Services\SettingsService;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Livewire\Component;
 
 new class extends Component
 {
-    public function boot(): void
+    public function boot(SettingsService $settings): void
     {
         abort_unless(auth()->user()?->hasRole('teacher'), 403);
+        abort_unless($settings->isPublished(SettingsService::RECOMMENDATIONS_PUBLISHED), 403);
     }
 
     public function with(): array

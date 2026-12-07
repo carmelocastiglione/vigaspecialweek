@@ -3,6 +3,7 @@
 use App\Enums\ActivityType;
 use App\Enums\TrackGroup;
 use App\Models\TeachingAssignment;
+use App\Services\SettingsService;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Query\Builder as QueryBuilder;
 use Illuminate\Support\Facades\Auth;
@@ -93,6 +94,7 @@ new class extends Component
         });
 
         return [
+            'recommendationsPublished' => app(SettingsService::class)->isPublished(SettingsService::RECOMMENDATIONS_PUBLISHED),
             'assignments' => $assignments,
             'totalCount' => $assignments->sum('recommended_students_count'),
         ];
@@ -105,6 +107,8 @@ new class extends Component
         <flux:heading size="xl" level="1">Segnalazioni rinforzo</flux:heading>
         <flux:subheading size="lg">Totale segnalazioni: {{ $totalCount }}</flux:subheading>
     </div>
+
+    @include('partials.publication-status', ['label' => 'Segnalazioni rinforzo', 'published' => $recommendationsPublished])
 
     <flux:card>
         <flux:input wire:model.live.debounce.300ms="search" label="Cerca docente" placeholder="Nome, cognome o email..." icon="magnifying-glass" />

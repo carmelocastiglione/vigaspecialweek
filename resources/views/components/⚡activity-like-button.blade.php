@@ -2,6 +2,7 @@
 
 use App\Models\Activity;
 use App\Models\User;
+use App\Services\SettingsService;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Gate;
 use Livewire\Attributes\Locked;
@@ -14,6 +15,11 @@ new class extends Component
 
     #[Locked]
     public bool $likedByCurrentUser;
+
+    public function boot(SettingsService $settings): void
+    {
+        abort_unless($settings->isPublished(SettingsService::LIKES_PUBLISHED), 403);
+    }
 
     public function mount(Activity $activity, bool $likedByCurrentUser): void
     {

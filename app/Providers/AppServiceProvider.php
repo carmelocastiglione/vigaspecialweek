@@ -3,6 +3,7 @@
 namespace App\Providers;
 
 use App\Models\Activity;
+use App\Services\SettingsService;
 use App\View\Composers\LayoutComposer;
 use Carbon\CarbonImmutable;
 use Illuminate\Support\Facades\Date;
@@ -61,6 +62,13 @@ class AppServiceProvider extends ServiceProvider
     protected function registerViewComposers(): void
     {
         View::composer('home', LayoutComposer::class);
+        View::composer('*::app.sidebar', function ($view): void {
+            $settings = app(SettingsService::class);
+            $view->with([
+                'likesPublished' => $settings->isPublished(SettingsService::LIKES_PUBLISHED),
+                'recommendationsPublished' => $settings->isPublished(SettingsService::RECOMMENDATIONS_PUBLISHED),
+            ]);
+        });
     }
 
     /**

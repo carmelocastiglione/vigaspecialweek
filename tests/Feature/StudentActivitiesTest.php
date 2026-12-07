@@ -10,12 +10,14 @@ use App\Models\EnrichmentActivity;
 use App\Models\SchoolClass;
 use App\Models\StudentProfile;
 use App\Models\User;
+use App\Services\SettingsService;
 use Database\Seeders\RoleAndPermissionSeeder;
 use Illuminate\Support\Facades\Gate;
 use Livewire\Livewire;
 
 beforeEach(function () {
     $this->seed(RoleAndPermissionSeeder::class);
+    app(SettingsService::class)->set(SettingsService::LIKES_PUBLISHED, true);
 });
 
 it('allows students to access enrichment activities only', function (string $role, ActivityType $activityType, bool $canAccess) {

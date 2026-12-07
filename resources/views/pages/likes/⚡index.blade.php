@@ -2,6 +2,7 @@
 
 use App\Models\Activity;
 use App\Models\User;
+use App\Services\SettingsService;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Gate;
 use Livewire\Component;
@@ -22,6 +23,7 @@ new class extends Component
             ->count('activity_likes.id');
 
         return [
+            'likesPublished' => app(SettingsService::class)->isPublished(SettingsService::LIKES_PUBLISHED),
             'activities' => Activity::query()
                 ->with('user')
                 ->withCount('likedByUsers')
@@ -43,6 +45,8 @@ new class extends Component
         <flux:heading size="xl" level="1">Like</flux:heading>
         <flux:subheading size="lg">Attività ordinate per numero di like ricevuti.</flux:subheading>
     </div>
+
+    @include('partials.publication-status', ['label' => 'Like alle attività', 'published' => $likesPublished])
 
     <div class="grid gap-4 md:grid-cols-3">
         <flux:card>

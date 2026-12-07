@@ -5,6 +5,7 @@ use App\Enums\TrackGroup;
 use App\Models\Activity;
 use App\Models\Category;
 use App\Models\User;
+use App\Services\SettingsService;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Gate;
@@ -24,6 +25,11 @@ new class extends Component
     public string $teacherId = '';
 
     public bool $showLikedOnly = false;
+
+    public function boot(SettingsService $settings): void
+    {
+        abort_unless($settings->isPublished(SettingsService::LIKES_PUBLISHED), 403);
+    }
 
     public function updatedSearch(): void
     {

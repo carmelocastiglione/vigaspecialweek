@@ -8,6 +8,14 @@ class SettingsService
 {
     public const MAINTENANCE_MODE_KEY = 'maintenance_mode';
 
+    public const LIKES_PUBLISHED = 'likes_published';
+
+    public const RECOMMENDATIONS_PUBLISHED = 'recommendations_published';
+
+    public const TEACHER_SCHEDULE_PUBLISHED = 'teacher_schedule_published';
+
+    public const STUDENT_SCHEDULE_PUBLISHED = 'student_schedule_published';
+
     public function get(string $key, mixed $default = null): mixed
     {
         return Setting::query()->where('key', $key)->first()->value ?? $default;
@@ -24,5 +32,10 @@ class SettingsService
     public function isMaintenanceModeEnabled(): bool
     {
         return $this->get(self::MAINTENANCE_MODE_KEY, false) === true;
+    }
+
+    public function isPublished(string $key): bool
+    {
+        return $this->get($key, false) === true;
     }
 }

@@ -6,12 +6,14 @@ use App\Models\Subject;
 use App\Models\TeacherProfile;
 use App\Models\TeachingAssignment;
 use App\Models\User;
+use App\Services\SettingsService;
 use Database\Seeders\RoleAndPermissionSeeder;
 use Illuminate\Database\Eloquent\ModelNotFoundException;
 use Livewire\Livewire;
 
 beforeEach(function () {
     $this->seed(RoleAndPermissionSeeder::class);
+    app(SettingsService::class)->set(SettingsService::RECOMMENDATIONS_PUBLISHED, true);
 });
 
 function teacherForClasses(): TeacherProfile

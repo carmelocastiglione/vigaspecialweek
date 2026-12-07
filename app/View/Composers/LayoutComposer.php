@@ -5,6 +5,7 @@ namespace App\View\Composers;
 use App\Enums\ActivityType;
 use App\Models\Activity;
 use App\Models\Faq;
+use App\Services\SettingsService;
 use Illuminate\Support\Facades\DB;
 use Illuminate\View\View;
 
@@ -28,6 +29,7 @@ class LayoutComposer
             'teachersCount' => DB::query()->fromSub($teacherIds, 'activity_teachers')->count(),
             'enrichmentHours' => (int) $enrichmentStats->enrichment_hours,
             'faqs' => Faq::query()->orderBy('id')->get(),
+            'likesPublished' => app(SettingsService::class)->isPublished(SettingsService::LIKES_PUBLISHED),
             'isImpersonating' => auth()->check()
                 && auth()->user()->isImpersonating(),
         ]);

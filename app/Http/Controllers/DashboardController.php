@@ -15,6 +15,7 @@ use App\Models\Subject;
 use App\Models\TeacherProfile;
 use App\Models\TeachingAssignment;
 use App\Models\User;
+use App\Services\SettingsService;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Query\Builder as QueryBuilder;
 use Illuminate\Support\Facades\DB;
@@ -23,13 +24,15 @@ use Spatie\Permission\Models\Role;
 
 class DashboardController extends Controller
 {
-    public function __invoke(): View
+    public function __invoke(SettingsService $settings): View
     {
         /** @var User $user */
         $user = auth()->user();
 
         // Mostra solo le scadenze di oggi o future, in ordine cronologico.
         $data = [
+            'likesPublished' => $settings->isPublished(SettingsService::LIKES_PUBLISHED),
+            'recommendationsPublished' => $settings->isPublished(SettingsService::RECOMMENDATIONS_PUBLISHED),
             'deadlines' => Deadline::query()->whereDate('date', '>=', today())
                 ->orderBy('date')->orderBy('id')->limit(5)->get(),
         ];
@@ -86,20 +89,24 @@ class DashboardController extends Controller
         }
 
         if (! $user->hasRole('admin') && $user->hasRole('teacher')) {
-            // Le assegnazioni e le segnalazioni sono limitate al docente autenticato.
-            $assignments = TeachingAssignment::query()
-                ->whereHas('teacherProfile', fn (Builder $query) => $query->where('user_id', $user->id));
-            $data['assignmentCount'] = (clone $assignments)->count();
-            $data['assignments'] = $assignments->with(['schoolClass', 'subject'])->withCount('recommendedStudents')
-                ->orderBy('id')->limit(5)->get();
-            $activities = Activity::query()->where('user_id', $user->id);
-            $data['teacherActivityCount'] = (clone $activities)->count();
-            $data['teacherActivities'] = $activities
-                ->withCount('likedByUsers')->orderByDesc('liked_by_users_count')
-                ->orderBy('title')->orderBy('id')->limit(5)->get();
+            if ($data['recommendationsPublished']) {
+                // Le assegnazioni e le segnalazioni sono limitate al docente autenticato.
+                $assignments = TeachingAssignment::query()
+                    ->whereHas('teacherProfile', fn (Builder $query) => $query->where('user_id', $user->id));
+                $data['assignmentCount'] = (clone $assignments)->count();
+                $data['assignments'] = $assignments->with(['schoolClass', 'subject'])->withCount('recommendedStudents')
+                    ->orderBy('id')->limit(5)->get();
+            }
+            if ($data['likesPublished']) {
+                $activities = Activity::query()->where('user_id', $user->id);
+                $data['teacherActivityCount'] = (clone $activities)->count();
+                $data['teacherActivities'] = $activities
+                    ->withCount('likedByUsers')->orderByDesc('liked_by_users_count')
+                    ->orderBy('title')->orderBy('id')->limit(5)->get();
+            }
         }
 
-        if (! $user->hasRole('admin') && $user->hasRole('student')) {
+        if (! $user->hasRole('admin') && $user->hasRole('student') && $data['likesPublished']) {
             // Le preferenze sono visibili esclusivamente al rispettivo studente.
             $data['favoriteCount'] = $user->likedActivities()->count();
             $data['favoriteActivities'] = $user->likedActivities()->orderBy('title')->orderBy('activities.id')->limit(5)->get();

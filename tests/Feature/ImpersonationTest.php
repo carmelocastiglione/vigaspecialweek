@@ -81,6 +81,7 @@ it('permits real student actions in maintenance without allowing other students 
     $student->assignRole('student');
     $activity = Activity::factory()->create();
     $student->likedActivities()->attach($activity);
+    app(SettingsService::class)->set(SettingsService::LIKES_PUBLISHED, true);
     app(SettingsService::class)->set(SettingsService::MAINTENANCE_MODE_KEY, true);
 
     $this->actingAs($admin)->post(route('admin.impersonate.start', $student))
