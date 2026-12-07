@@ -86,7 +86,8 @@ it('shows only the current student’s assigned repetitions in a read-only timet
 
     $board = Livewire::actingAs($student)->test('pages::student.schedule')
         ->assertSee('Lunedì')->assertDontSee('Sabato')->assertSee('08:00–09:00')
-        ->assertSee('Musica')->assertSee('Matematica')->assertSee('Gruppo A')->assertSee('Verdi Laura')->assertSee('Laboratorio (A1)')
+        ->assertSee('Musica')->assertSee('Matematica')->assertSee('Gruppo A')->assertSee('Verdi Laura')
+        ->assertSee('Laboratorio (A1)')->assertSee('Aula non assegnata')
         ->assertDontSee('Attività riservata')->assertDontSee('Assegna')->assertDontSee('Modifica assegnazione');
 
     $saturday = ScheduleSlot::factory()->create(['day_of_week' => 6, 'slot_number' => 2]);
@@ -100,10 +101,11 @@ it('shows teachers only their effective assignments including secondary teachers
     $teacher = User::factory()->create(['name' => 'Laura', 'surname' => 'Verdi']);
     $teacher->assignRole('teacher');
     $otherTeacher = User::factory()->create();
+    $room = Classroom::create(['internal_id' => 'A1', 'description' => 'Laboratorio']);
     $slot = ScheduleSlot::factory()->create(['day_of_week' => 1, 'slot_number' => 1]);
     $base = Activity::factory()->create(['activity_type' => ActivityType::REMEDIAL, 'title' => 'Docente attività', 'user_id' => $teacher->id]);
     $baseGroup = ActivityRepetition::factory()->create(['activity_id' => $base->id]);
-    ActivityRepetitionSlot::factory()->create(['activity_repetition_id' => $baseGroup->id, 'schedule_slot_id' => $slot->id]);
+    ActivityRepetitionSlot::factory()->create(['activity_repetition_id' => $baseGroup->id, 'schedule_slot_id' => $slot->id, 'classroom_id' => $room->id]);
     $override = Activity::factory()->create(['title' => 'Docente sostituito', 'user_id' => $teacher->id]);
     $overrideGroup = ActivityRepetition::factory()->create(['activity_id' => $override->id, 'user_id' => $otherTeacher->id]);
     ActivityRepetitionSlot::factory()->create(['activity_repetition_id' => $overrideGroup->id, 'schedule_slot_id' => $slot->id]);
@@ -127,6 +129,6 @@ it('shows teachers only their effective assignments including secondary teachers
         ->assertSee('Docente attività')->assertSee('Secondo docente')->assertSee('Docente dello slot')
         ->assertSee('Docente della ripetizione')->assertSee('Secondo docente dello slot')
         ->assertDontSee('Docente sostituito')->assertDontSee('Secondo docente sostituito')
-        ->assertSee('Aula non assegnata')
+        ->assertSee('Laboratorio (A1)')->assertSee('Aula non assegnata')
         ->assertDontSee('Assegna')->assertDontSee('Modifica assegnazione');
 });

@@ -6,6 +6,13 @@
 - Miglioramenti alla pagina orario admin
 - Pagine orario per docenti e studenti
 - Pagina scelta corsi studenti con orario personale e modale per la scelta dei corsi negli slot liberi
+- Nella scelta corsi vengono indicati giorni e orari delle sovrapposizioni con le attività già assegnate
+- Nella scelta corsi degli studenti non sono mostrati i numeri delle ripetizioni
+- Nella scelta corsi le descrizioni sono espandibili, le sovrapposizioni evidenziate e i posti non sono mostrati
+- I corsi al completo non vengono mostrati nella lista di scelta degli studenti
+- Nelle pagine orario e scelta corsi degli studenti le attività sono centrate; nella scelta corsi le aule non sono visualizzate
+- Nella scelta corsi il pulsante di selezione non è mostrato negli slot 3
+- Nella lista di scelta corsi le attività preferite sono evidenziate e mostrate per prime
 
 2026-12-06:
 - Migliorata pagina assegnazione studente a ripetizione: facilitata la ricerca tramite filtri, evidenziati gli studenti segnalati

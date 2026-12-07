@@ -40,5 +40,5 @@ new class extends Component
         description="Le attività alle quali sei stato assegnato."
     />
 
-    @include('partials.personal-schedule')
+    @include('partials.personal-schedule', ['isStudentSchedule' => true])
 </div>

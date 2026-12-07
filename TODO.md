@@ -2,14 +2,13 @@
 
 ## Alta priorità (funzionalità critiche)
 - Mettere un limite agli utenti attivi (campo last_activity in sessions inferiore a 10 minuti?). Aggiungere in impostazioni generali il selettore per abilitare/disabilitare la limitazione a x utenti contemporaneamente. Mostrare una pagina dove viene indicato che il limite è stato raggiunto.
-- Controllare che nella selezione delle ripetizioni, venga selezionata una ripetizione che non sia in sovrapposizione con altre attività già assegnate allo studente (indicalo nella lista dei corsi per lo studente)
-- Mettere in cima alla lista i corsi preferiti dagli studenti
 - Aggiungere "Assegnami ad un corso disponibile scelto dallo staff" come opzione per gli studenti
 - Ottimizzazione orario docenti e studenti per ricerche di massa
 - Ulteriore ottimizzazione pagina scelta attività
 - Ottimizzazione pagina scelta corso per gli studenti (esempio: evitare di assegnare nello stesso momento più studenti allo stesso corso se i posti sono limitati)
 - In orario admin, togliere l'assegnazione della stessa ripetizione allo stesso slot
 - In admin, pagina per assegnare gli studenti non assegnati a nessun corso
+- Rendere la scelta delle preferenze e quella delle attività non possibile tramite switch in pannello admin
 - Aggiungere slot a disposizione (docenti)
 - Riabilitare il divieto di comandi distruttivi in produzione su AppServiceProvider.php
 - Implementare registro presenze

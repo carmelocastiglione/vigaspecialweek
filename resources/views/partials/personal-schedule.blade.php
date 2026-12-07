@@ -22,14 +22,14 @@
                         </th>
                         @foreach ($days as $day => $dayName)
                             @php($slot = $daySlots->firstWhere('day_of_week', $day))
-                            <td wire:key="cell-{{ $number }}-{{ $day }}" class="border-l border-zinc-200 p-3 align-top dark:border-zinc-700">
+                            <td wire:key="cell-{{ $number }}-{{ $day }}" @class(['border-l border-zinc-200 p-3 align-top dark:border-zinc-700', 'text-center' => $isStudentSchedule])>
                                 @if ($slot)
                                     <div class="flex flex-col items-center gap-3">
                                         <span class="inline-flex rounded-md bg-zinc-100 px-2 py-1 text-xs font-medium text-zinc-600 tabular-nums dark:bg-zinc-800 dark:text-zinc-300">{{ $slot->timeRange() }}</span>
                                         @foreach ($assignmentsBySlot->get($slot->id, collect()) as $assignment)
                                             @php($primaryTeacher = $assignment->effectiveTeacher())
                                             @php($secondaryTeacher = $assignment->effectiveSecondaryTeacher())
-                                            <div wire:key="assignment-{{ $assignment->id }}" class="flex w-full flex-col gap-1 rounded-lg border border-violet-200 bg-violet-50/70 p-3 text-left text-xs leading-relaxed text-zinc-600 shadow-sm dark:border-violet-800 dark:bg-violet-950/30 dark:text-zinc-300">
+                                            <div wire:key="assignment-{{ $assignment->id }}" @class(['flex w-full flex-col gap-1 rounded-lg border border-violet-200 bg-violet-50/70 p-3 text-xs leading-relaxed text-zinc-600 shadow-sm dark:border-violet-800 dark:bg-violet-950/30 dark:text-zinc-300', 'text-center' => $isStudentSchedule, 'text-left' => ! $isStudentSchedule])>
                                                 <span class="text-sm font-semibold text-violet-950 dark:text-violet-100">{{ $assignment->activityRepetition->activity->title }}</span>
                                                 <span class="font-medium text-violet-700 dark:text-violet-300">{{ $assignment->activityRepetition->name ?: ($assignment->activityRepetition->repetition !== null ? 'Ripetizione '.$assignment->activityRepetition->repetition : 'Ripetizione senza nome') }}</span>
                                                 @if ($primaryTeacher || $secondaryTeacher)
