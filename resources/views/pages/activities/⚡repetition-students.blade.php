@@ -1,6 +1,7 @@
 <?php
 
 use App\Enums\ActivityType;
+use App\Enums\EnrollmentOrigin;
 use App\Enums\Track;
 use App\Enums\TrackGroup;
 use App\Models\Activity;
@@ -364,7 +365,7 @@ new class extends Component
                 ]);
             }
 
-            $repetition->students()->attach($availableIds);
+            $repetition->students()->attach($availableIds, ['origin' => EnrollmentOrigin::STAFF->value]);
         });
 
         $assignedCount = $studentIds->count();
@@ -400,7 +401,7 @@ new class extends Component
                 ]);
             }
 
-            $repetition->students()->attach($student->id);
+            $repetition->students()->attach($student->id, ['origin' => EnrollmentOrigin::STAFF->value]);
         });
 
         $this->resetPage('studentsPage');
@@ -638,6 +639,9 @@ new class extends Component
                         <li wire:key="student-{{ $student->id }}" class="flex flex-wrap items-center justify-between gap-3 py-3">
                             <div class="flex flex-wrap items-center gap-2">
                                 <flux:text>{{ $student->surname }} {{ $student->name }} · {{ $student->studentProfile?->schoolClass?->description ?? 'Senza classe' }}</flux:text>
+                                @if ($student->pivot->origin === EnrollmentOrigin::STUDENT->value)
+                                    <flux:badge size="sm" color="green">Scelto</flux:badge>
+                                @endif
                             </div>
                             <div class="flex items-center gap-2">
                                 @if ($subjectId !== null && $student->recommended_for_subject)

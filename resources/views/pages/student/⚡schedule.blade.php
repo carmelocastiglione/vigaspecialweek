@@ -3,6 +3,7 @@
 use App\Enums\ActivityType;
 use App\Models\ActivityRepetitionSlot;
 use App\Models\ScheduleSlot;
+use App\Services\ActivityAssignmentService;
 use App\Services\SettingsService;
 use Illuminate\Database\Eloquent\Builder;
 use Livewire\Component;
@@ -22,6 +23,9 @@ new class extends Component
         return [
             'slotsByNumber' => $scheduleSlots->groupBy('slot_number'),
             'days' => $scheduleSlots->contains('day_of_week', 6) ? ScheduleSlot::DAYS : array_diff_key(ScheduleSlot::DAYS, [6 => true]),
+            'requestedSlots' => app(ActivityAssignmentService::class)->pendingRequests()
+                ->where('activity_assignment_requests.user_id', auth()->id())
+                ->pluck('activity_assignment_requests.schedule_slot_id')->all(),
             'assignmentsBySlot' => ActivityRepetitionSlot::query()
                 ->whereHas('activityRepetition.students', fn (Builder $query) => $query->where('users.id', auth()->id()))
                 ->whereHas('activityRepetition.activity', fn (Builder $query) => $query->whereIn('activity_type', [ActivityType::REMEDIAL->value, ActivityType::ENRICHMENT->value]))

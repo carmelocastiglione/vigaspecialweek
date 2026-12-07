@@ -1,6 +1,7 @@
 <?php
 
 use App\Enums\ActivityType;
+use App\Enums\EnrollmentOrigin;
 use App\Enums\TrackGroup;
 use App\Models\ActivityRepetition;
 use App\Models\StudentProfile;
@@ -304,7 +305,7 @@ new class extends Component
             }
 
             foreach ($studentProfiles as $studentProfile) {
-                $repetition->students()->attach($studentProfile->user_id);
+                $repetition->students()->attach($studentProfile->user_id, ['origin' => EnrollmentOrigin::STAFF->value]);
             }
         });
 

@@ -1,6 +1,7 @@
 <?php
 
 use App\Enums\ActivityType;
+use App\Enums\EnrollmentOrigin;
 use App\Enums\Track;
 use App\Enums\TrackGroup;
 use App\Models\Activity;
@@ -43,7 +44,7 @@ it('lists the current student favorites first and marks each matching repetition
 
     $page = Livewire::actingAs($student)->test('pages::student.course-selection')
         ->call('openCourseSelection', $slot->id)
-        ->assertSeeInOrder(['Gruppo uno', 'Gruppo due', 'Preferita di altri', 'Corso normale'])
+        ->assertSeeInOrder(['Gruppo uno', 'Gruppo due', 'Preferita di altri', 'Corso normale', 'Assegnami a un corso scelto dallo staff', 'Ho capito'])
         ->assertDontSee('Gruppo completo');
     expect(substr_count($page->html(), 'Attività preferita'))->toBe(2);
     $otherCard = explode('wire:key="available-'.$otherRepetition->id.'"', $page->html(), 2)[1];
@@ -148,7 +149,7 @@ it('shows course selection only in free slots and restores it when an enrichment
     $remedial = ActivityRepetition::factory()->create(['activity_id' => Activity::factory()->create(['activity_type' => ActivityType::REMEDIAL])->id]);
     $enrichment = ActivityRepetition::factory()->create();
     $remedial->students()->attach($student);
-    $enrichment->students()->attach($student);
+    $enrichment->students()->attach($student, ['origin' => EnrollmentOrigin::STUDENT->value]);
     foreach ([[$remedial, $remedialSlot], [$enrichment, $firstSlot], [$enrichment, $secondSlot]] as [$repetition, $slot]) {
         ActivityRepetitionSlot::factory()->create(['activity_repetition_id' => $repetition->id, 'schedule_slot_id' => $slot->id]);
     }
@@ -176,7 +177,7 @@ it('hides course selection in every third slot while showing assigned activities
     $assigned = ActivityRepetition::factory()->create([
         'activity_id' => Activity::factory()->create(['title' => 'Attività assegnata nello slot 3'])->id,
     ]);
-    $assigned->students()->attach($student);
+    $assigned->students()->attach($student, ['origin' => EnrollmentOrigin::STUDENT->value]);
     ActivityRepetitionSlot::factory()->create(['activity_repetition_id' => $assigned->id, 'schedule_slot_id' => $assignedThirdSlot->id]);
 
     Livewire::actingAs($student)->test('pages::student.course-selection')
@@ -204,7 +205,7 @@ it('shows only assigned courses on the timetable and opens the selected slot cho
     $available = ActivityRepetition::factory()->create(['activity_id' => Activity::factory()->create(['title' => 'Corso disponibile'])->id]);
     $other = ActivityRepetition::factory()->create(['activity_id' => Activity::factory()->create(['title' => 'Corso altro giorno'])->id]);
     $remedial->students()->attach($student);
-    $enrolled->students()->attach($student);
+    $enrolled->students()->attach($student, ['origin' => EnrollmentOrigin::STUDENT->value]);
     foreach ([[$remedial, $monday], [$enrolled, $tuesday], [$available, $wednesday], [$other, $monday]] as [$repetition, $slot]) {
         ActivityRepetitionSlot::factory()->create(['activity_repetition_id' => $repetition->id, 'schedule_slot_id' => $slot->id, 'classroom_id' => $room->id]);
     }
@@ -226,7 +227,7 @@ it('shows only assigned courses on the timetable and opens the selected slot cho
     $page->call('unenroll', $remedial->id)->assertForbidden();
 });
 
-it('explains when a slot has no courses to choose and clears stale errors when opening the modal', function () {
+it('offers a staff assignment when a slot has no courses and clears stale errors when opening the modal', function () {
     app(SettingsService::class)->set(SettingsService::COURSE_SELECTION_PUBLISHED, true);
     $student = User::factory()->create();
     $student->assignRole('student');
@@ -236,7 +237,12 @@ it('explains when a slot has no courses to choose and clears stale errors when o
     Livewire::actingAs($student)->test('pages::student.course-selection')
         ->call('enroll', $unscheduled->id)->assertHasErrors('selection')
         ->call('openCourseSelection', $slot->id)->assertHasNoErrors()
-        ->assertSet('showCourseSelection', true)->assertSee('Nessun corso disponibile per questo slot.');
+        ->assertSet('showCourseSelection', true)
+        ->assertSee('Assegnami a un corso scelto dallo staff')
+        ->assertSee('Non ho trovato nessun corso di mio gradimento o disponibile.')
+        ->assertSee('Sono consapevole del fatto che non potrò modificare il corso che verrà scelto per me.')
+        ->assertSee('Ho capito')
+        ->assertDontSee('Nessun corso disponibile per questo slot.');
 });
 
 it('hides full courses until a seat becomes available', function () {
@@ -255,7 +261,8 @@ it('hides full courses until a seat becomes available', function () {
     $page = Livewire::actingAs($student)->test('pages::student.course-selection')
         ->call('openCourseSelection', $slot->id)
         ->assertDontSee('Corso completo')
-        ->assertSee('Nessun corso disponibile per questo slot.');
+        ->assertSee('Assegnami a un corso scelto dallo staff')
+        ->assertDontSee('Nessun corso disponibile per questo slot.');
 
     $full->students()->detach($enrolledStudent);
     $page->call('openCourseSelection', $slot->id)
@@ -307,13 +314,36 @@ it('enrolls and cancels entire repetitions and permits other repetitions of the 
         ->call('openCourseSelection', $monday->id)->assertSee('Musica')->assertSee('Comprende:')
         ->call('enroll', $first->id)->assertHasNoErrors()->assertSee('Annulla iscrizione')
         ->call('enroll', $second->id)->assertHasNoErrors();
-    $this->assertDatabaseHas('activity_repetition_student', ['user_id' => $profile->user_id, 'activity_repetition_id' => $first->id]);
+    $this->assertDatabaseHas('activity_repetition_student', ['user_id' => $profile->user_id, 'activity_repetition_id' => $first->id, 'origin' => EnrollmentOrigin::STUDENT->value]);
     $this->assertDatabaseHas('activity_repetition_student', ['user_id' => $profile->user_id, 'activity_repetition_id' => $second->id]);
 
     $page->call('unenroll', $first->id)->assertHasNoErrors();
     $this->assertDatabaseMissing('activity_repetition_student', ['user_id' => $profile->user_id, 'activity_repetition_id' => $first->id]);
     $this->assertDatabaseHas('activity_repetition_student', ['user_id' => $profile->user_id, 'activity_repetition_id' => $second->id]);
 });
+
+it('does not let students cancel a course they did not choose themselves', function (?string $origin) {
+    app(SettingsService::class)->set(SettingsService::COURSE_SELECTION_PUBLISHED, true);
+    $student = User::factory()->create();
+    $student->assignRole('student');
+    $slot = ScheduleSlot::factory()->create(['day_of_week' => 1, 'slot_number' => 1]);
+    $repetition = ActivityRepetition::factory()->create();
+    $repetition->students()->attach($student, ['origin' => $origin]);
+    ActivityRepetitionSlot::factory()->create(['activity_repetition_id' => $repetition->id, 'schedule_slot_id' => $slot->id]);
+
+    Livewire::actingAs($student)->test('pages::student.course-selection')
+        ->assertDontSee('wire:click="unenroll('.$repetition->id.')"', false)
+        ->call('unenroll', $repetition->id)->assertHasErrors('selection');
+    $this->assertDatabaseHas('activity_repetition_student', [
+        'user_id' => $student->id,
+        'activity_repetition_id' => $repetition->id,
+        'origin' => $origin,
+    ]);
+})->with([
+    'staff' => [EnrollmentOrigin::STAFF->value],
+    'algorithm' => [EnrollmentOrigin::ALGORITHM->value],
+    'unknown legacy origin' => [null],
+]);
 
 it('rejects full courses and conflicts with any slot of an assigned remedial activity', function () {
     app(SettingsService::class)->set(SettingsService::COURSE_SELECTION_PUBLISHED, true);

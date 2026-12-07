@@ -163,7 +163,6 @@ new class extends Component
             } else {
                 $repetition->repetitionSlots()->create($data);
             }
-
             return true;
         });
 

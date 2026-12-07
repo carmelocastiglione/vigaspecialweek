@@ -1,6 +1,7 @@
 <?php
 
 use App\Enums\ActivityType;
+use App\Enums\EnrollmentOrigin;
 use App\Enums\TrackGroup;
 use App\Models\Activity;
 use App\Models\ActivityRepetition;
@@ -267,6 +268,7 @@ it('assigns a recommended student to a compatible repetition from the recommenda
     $this->assertDatabaseHas('activity_repetition_student', [
         'activity_repetition_id' => $repetition->id,
         'user_id' => $student->user_id,
+        'origin' => EnrollmentOrigin::STAFF->value,
     ]);
 
     $component->call('removeStudentFromRepetition', $student->id)

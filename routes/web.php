@@ -39,6 +39,7 @@ Route::middleware(['auth', 'verified', 'role:teacher'])->group(function () {
 });
 
 Route::middleware(['auth', 'verified', 'role:admin'])->prefix('admin')->group(function () {
+    Route::livewire('/activity-assignments', 'pages::admin.activity-assignments')->name('admin.activity-assignments');
     Route::livewire('/imports', 'pages::imports.index')->name('imports.index');
     Route::livewire('/schedule', 'pages::schedule.index')->name('admin.schedule');
     // Impostazioni amministrative

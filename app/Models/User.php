@@ -72,7 +72,7 @@ class User extends Authenticatable implements PasskeyUser
     /** @return BelongsToMany<ActivityRepetition, $this> */
     public function assignedRepetitions(): BelongsToMany
     {
-        return $this->belongsToMany(ActivityRepetition::class, 'activity_repetition_student')->withTimestamps();
+        return $this->belongsToMany(ActivityRepetition::class, 'activity_repetition_student')->withPivot('origin')->withTimestamps();
     }
 
     /** @return HasOne<StudentProfile, $this> */

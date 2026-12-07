@@ -101,12 +101,15 @@
                     @endrole
                 </flux:sidebar.group>
                 @role('admin')
-                <flux:sidebar.group heading="Preferenze e segnalazioni" class="grid">
+                <flux:sidebar.group heading="Dati utenti" class="grid">
                     <flux:sidebar.item icon="heart" :href="route('admin.likes')" :current="request()->routeIs('admin.likes')" wire:navigate>
                         Like
                     </flux:sidebar.item>
                     <flux:sidebar.item icon="flag" :href="route('admin.recovery-recommendations')" :current="request()->routeIs('admin.recovery-recommendations.*')" wire:navigate>
                         Segnalazioni rinforzo
+                    </flux:sidebar.item>
+                    <flux:sidebar.item icon="user-group" :href="route('admin.activity-assignments')" :current="request()->routeIs('admin.activity-assignments')" wire:navigate>
+                        Assegnazione studenti
                     </flux:sidebar.item>
                 </flux:sidebar.group>
                 @endrole

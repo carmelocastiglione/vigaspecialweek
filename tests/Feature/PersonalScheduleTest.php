@@ -9,6 +9,7 @@ use App\Models\ScheduleSlot;
 use App\Models\User;
 use App\Services\SettingsService;
 use Database\Seeders\RoleAndPermissionSeeder;
+use Illuminate\Support\Facades\DB;
 use Livewire\Livewire;
 
 beforeEach(function () {
@@ -94,6 +95,29 @@ it('shows only the current student’s assigned repetitions in a read-only timet
     $board->refresh()->assertSee('Sabato');
     $saturday->delete();
     $board->refresh()->assertDontSee('Sabato');
+});
+
+it('shows only the current student’s pending assignment requests in their timetable', function () {
+    app(SettingsService::class)->set(SettingsService::STUDENT_SCHEDULE_PUBLISHED, true);
+    $student = User::factory()->create();
+    $student->assignRole('student');
+    $otherStudent = User::factory()->create();
+    $requestedSlot = ScheduleSlot::factory()->create(['day_of_week' => 1, 'slot_number' => 1]);
+    $otherSlot = ScheduleSlot::factory()->create(['day_of_week' => 2, 'slot_number' => 1]);
+    DB::table('activity_assignment_requests')->insert([
+        ['user_id' => $student->id, 'schedule_slot_id' => $requestedSlot->id],
+        ['user_id' => $otherStudent->id, 'schedule_slot_id' => $otherSlot->id],
+    ]);
+
+    $board = Livewire::actingAs($student)->test('pages::student.schedule')
+        ->assertSee('In attesa di assegnazione')->assertDontSee('Annulla richiesta');
+    $requestedCell = explode('</td>', explode('wire:key="cell-1-1"', $board->html(), 2)[1], 2)[0];
+    $otherCell = explode('</td>', explode('wire:key="cell-1-2"', $board->html(), 2)[1], 2)[0];
+    expect($requestedCell)->toContain('In attesa di assegnazione', 'bg-sky-50');
+    expect($otherCell)->not->toContain('In attesa di assegnazione');
+
+    DB::table('activity_assignment_requests')->where('user_id', $student->id)->delete();
+    $board->refresh()->assertDontSee('In attesa di assegnazione');
 });
 
 it('shows teachers only their effective assignments including secondary teachers and overrides', function () {

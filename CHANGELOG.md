@@ -1,6 +1,12 @@
 # Changelog
 
 2026-12-07:
+- Richieste di assegnazione per gli studenti e pagina amministrativa per gestire richieste e slot senza attività
+- Le richieste di assegnazione in attesa bloccano la scelta di corsi sovrapposti fino al loro annullamento
+- Le richieste in attesa sono evidenziate nell'orario studente e nella scelta corsi
+- Gli studenti possono annullare solo le iscrizioni scelte autonomamente; l'origine delle nuove iscrizioni viene registrata
+- Le richieste soddisfatte sono conservate e tornano in attesa se lo slot viene liberato
+- La gestione degli studenti assegnati evidenzia le iscrizioni scelte autonomamente
 - Aggiunta la possibilità di scegliere se rendere pubbliche le pagine scelta like, segnalazioni, orari
 - La pagina delle attività del docente adesso mostra solo le attività di potenziamento proposte
 - Miglioramenti alla pagina orario admin

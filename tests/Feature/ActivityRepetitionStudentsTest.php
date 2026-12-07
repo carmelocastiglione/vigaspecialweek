@@ -1,6 +1,7 @@
 <?php
 
 use App\Enums\ActivityType;
+use App\Enums\EnrollmentOrigin;
 use App\Enums\Track;
 use App\Enums\TrackGroup;
 use App\Models\Activity;
@@ -41,7 +42,7 @@ it('allows admins to search, assign and remove students, including over capacity
         'activityType' => $type, 'activity' => $activity, 'repetition' => $repetition,
     ])->set('search', 'Mario')->assertSee('Mario')->assertSee('Rossi')->assertDontSee('Insegnante')
         ->call('addStudent', $first->user_id)->assertHasNoErrors();
-    $this->assertDatabaseHas('activity_repetition_student', ['activity_repetition_id' => $repetition->id, 'user_id' => $first->user_id]);
+    $this->assertDatabaseHas('activity_repetition_student', ['activity_repetition_id' => $repetition->id, 'user_id' => $first->user_id, 'origin' => EnrollmentOrigin::STAFF->value]);
     $this->assertDatabaseHas('activity_repetition_student', ['activity_repetition_id' => $other->id, 'user_id' => $first->user_id]);
 
     $component->set('search', 'Maria')->call('addStudent', $second->id)->assertHasNoErrors()
@@ -54,6 +55,31 @@ it('allows admins to search, assign and remove students, including over capacity
     'rinforzo' => [ActivityType::REMEDIAL, 'remedial-activities'],
     'potenziamento' => [ActivityType::ENRICHMENT, 'enrichment-activities'],
 ]);
+
+it('marks only self-selected enrollments in the assigned students list', function () {
+    $activity = Activity::factory()->create(['activity_type' => ActivityType::ENRICHMENT]);
+    $repetition = ActivityRepetition::factory()->create(['activity_id' => $activity->id]);
+    $chosen = StudentProfile::factory()->create();
+    $chosen->user->update(['name' => 'Ada', 'surname' => 'Rossi']);
+    $staff = User::factory()->create();
+    $algorithm = User::factory()->create();
+    $unknown = User::factory()->create();
+    $repetition->students()->attach($chosen->user_id, ['origin' => EnrollmentOrigin::STUDENT->value]);
+    $repetition->students()->attach($staff->id, ['origin' => EnrollmentOrigin::STAFF->value]);
+    $repetition->students()->attach($algorithm->id, ['origin' => EnrollmentOrigin::ALGORITHM->value]);
+    $repetition->students()->attach($unknown->id);
+
+    $page = Livewire::actingAs($this->admin)->test('pages::activities.repetition-students', [
+        'activityType' => ActivityType::ENRICHMENT, 'activity' => $activity, 'repetition' => $repetition,
+    ]);
+
+    $chosenRow = explode('</li>', explode('wire:key="student-'.$chosen->user_id.'"', $page->html(), 2)[1], 2)[0];
+    expect($chosenRow)->toContain('Rossi Ada', $chosen->schoolClass->description, 'Scelto');
+    foreach ([$staff, $algorithm, $unknown] as $student) {
+        $row = explode('</li>', explode('wire:key="student-'.$student->id.'"', $page->html(), 2)[1], 2)[0];
+        expect($row)->not->toContain('Scelto');
+    }
+});
 
 it('highlights recommendations for the same subject without creating assignments', function () {
     $subject = Subject::factory()->create();
@@ -216,6 +242,7 @@ it('filters candidates by beneficiary, year, track and class and assigns all mat
 
     $component->call('addSelectedStudents')->assertHasNoErrors();
     expect($repetition->students()->count())->toBe(17);
+    expect($repetition->students()->wherePivot('origin', EnrollmentOrigin::STAFF->value)->count())->toBe(17);
     $this->assertDatabaseMissing('activity_repetition_student', [
         'activity_repetition_id' => $repetition->id,
         'user_id' => $otherStudent->user_id,

@@ -1,15 +1,14 @@
 <?php
 
 use App\Enums\ActivityType;
-use App\Enums\TrackGroup;
-use App\Models\Activity;
+use App\Enums\EnrollmentOrigin;
 use App\Models\ActivityRepetition;
 use App\Models\ScheduleSlot;
 use App\Models\User;
+use App\Services\ActivityAssignmentService;
 use App\Services\SettingsService;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
-use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\ValidationException;
 use Livewire\Attributes\Locked;
@@ -30,53 +29,73 @@ new class extends Component
 
     public function openCourseSelection(int $slotId): void
     {
-        $this->selectedSlotId = ScheduleSlot::query()->findOrFail($slotId)->id;
+        $slot = ScheduleSlot::query()->findOrFail($slotId);
+        if (app(ActivityAssignmentService::class)->pendingRequests()
+            ->where('activity_assignment_requests.user_id', auth()->id())
+            ->where('activity_assignment_requests.schedule_slot_id', $slot->id)->exists()) {
+            throw ValidationException::withMessages(['selection' => 'Annulla la richiesta di assegnazione prima di scegliere un corso per questo slot.']);
+        }
+
+        $this->selectedSlotId = $slot->id;
         $this->resetValidation('selection');
         $this->showCourseSelection = true;
     }
 
     public function enroll(int $repetitionId): void
     {
-        DB::transaction(function () use ($repetitionId): void {
-            $user = User::query()->lockForUpdate()->findOrFail(auth()->id());
-            $repetition = ActivityRepetition::query()->with(['activity', 'repetitionSlots.scheduleSlot'])
-                ->lockForUpdate()->findOrFail($repetitionId);
-
-            if ($repetition->activity->activity_type !== ActivityType::ENRICHMENT
-                || ! $this->isCompatible($repetition->activity, $user)
-                || $repetition->repetitionSlots->isEmpty()) {
-                throw ValidationException::withMessages(['selection' => 'Questo corso non è disponibile per la tua scelta.']);
-            }
-
-            if ($repetition->students()->where('users.id', $user->id)->exists()) {
-                throw ValidationException::withMessages(['selection' => 'Sei già iscritto a questa ripetizione.']);
-            }
-
-            if ($repetition->students()->count() >= $repetition->max_students) {
-                throw ValidationException::withMessages(['selection' => 'Il corso è già pieno.']);
-            }
-
-            $assigned = $this->assignedRepetitions($user);
-            if ($this->conflictingSlots($repetition, $assigned) !== []) {
-                throw ValidationException::withMessages(['selection' => 'Il corso si sovrappone a un’attività già assegnata.']);
-            }
-
-            $repetition->students()->attach($user->id);
-        }, attempts: 3);
+        app(ActivityAssignmentService::class)->assign(auth()->id(), $repetitionId, EnrollmentOrigin::STUDENT, true, respectPendingRequests: true);
 
         $this->resetValidation();
         $this->showCourseSelection = false;
     }
 
+    public function requestAssignment(): void
+    {
+        DB::transaction(function (): void {
+            $user = User::query()->lockForUpdate()->findOrFail(auth()->id());
+            $slot = ScheduleSlot::query()->findOrFail($this->selectedSlotId);
+            $service = app(ActivityAssignmentService::class);
+            if ($slot->slot_number === 3 || $service->slotIsOccupied($slot, $service->assignedRepetitions($user))) {
+                throw ValidationException::withMessages(['selection' => 'Non puoi richiedere un’assegnazione per questo slot.']);
+            }
+            DB::table('activity_assignment_requests')->updateOrInsert(
+                ['user_id' => $user->id, 'schedule_slot_id' => $slot->id],
+                ['updated_at' => now(), 'created_at' => now()],
+            );
+        }, attempts: 3);
+        $this->resetValidation();
+        $this->showCourseSelection = false;
+    }
+
+    public function cancelAssignmentRequest(int $slotId): void
+    {
+        DB::transaction(function () use ($slotId): void {
+            $user = User::query()->lockForUpdate()->findOrFail(auth()->id());
+            $request = DB::table('activity_assignment_requests')->where('user_id', $user->id)
+                ->where('schedule_slot_id', $slotId);
+            if ($request->exists() && ! app(ActivityAssignmentService::class)->pendingRequests()
+                ->where('activity_assignment_requests.user_id', $user->id)
+                ->where('activity_assignment_requests.schedule_slot_id', $slotId)->exists()) {
+                throw ValidationException::withMessages(['selection' => 'Non puoi annullare una richiesta già soddisfatta.']);
+            }
+            $request->delete();
+        }, attempts: 3);
+        $this->resetValidation('selection');
+    }
+
     public function unenroll(int $repetitionId): void
     {
         DB::transaction(function () use ($repetitionId): void {
-            $user = User::query()->lockForUpdate()->findOrFail(auth()->id());
             $repetition = ActivityRepetition::query()->with('activity')->lockForUpdate()->findOrFail($repetitionId);
+            $user = User::query()->lockForUpdate()->findOrFail(auth()->id());
             abort_unless($repetition->activity->activity_type === ActivityType::ENRICHMENT, 403);
 
-            if (! $repetition->students()->where('users.id', $user->id)->exists()) {
+            $enrollment = $repetition->students()->where('users.id', $user->id)->first();
+            if ($enrollment === null) {
                 throw ValidationException::withMessages(['selection' => 'Non sei iscritto a questa ripetizione.']);
+            }
+            if ($enrollment->pivot->origin !== EnrollmentOrigin::STUDENT->value) {
+                throw ValidationException::withMessages(['selection' => 'Non puoi annullare un’iscrizione che non hai scelto tu.']);
             }
 
             $repetition->students()->detach($user->id);
@@ -91,7 +110,9 @@ new class extends Component
         abort_unless($user instanceof User, 403);
         $user->loadMissing('studentProfile.schoolClass');
 
-        $assigned = $this->assignedRepetitions($user);
+        $service = app(ActivityAssignmentService::class);
+        $requestedSlots = $service->pendingRequestSlots($user);
+        $assigned = $service->assignedRepetitions($user);
         $assigned->load(['repetitionSlots.user', 'repetitionSlots.secondaryUser', 'user', 'secondaryUser', 'activity.user', 'activity.secondaryUser']);
         $assignments = $assigned
             ->filter(fn (ActivityRepetition $repetition) => in_array($repetition->activity->activity_type, [ActivityType::REMEDIAL, ActivityType::ENRICHMENT], true))
@@ -115,7 +136,7 @@ new class extends Component
                 ->orderBy('id')
                 ->get()
                 ->filter(fn (ActivityRepetition $repetition) => $repetition->students_count < $repetition->max_students
-                    && $this->isCompatible($repetition->activity, $user))
+                    && $service->isCompatible($repetition->activity, $user))
                 ->sortByDesc(fn (ActivityRepetition $repetition) => $repetition->activity->liked_by_current_user)
                 ->each(fn (ActivityRepetition $repetition) => $repetition->repetitionSlots
                     ->each(fn ($slot) => $slot->setRelation('activityRepetition', $repetition)));
@@ -126,67 +147,20 @@ new class extends Component
             'days' => $slots->contains('day_of_week', 6) ? ScheduleSlot::DAYS : array_diff_key(ScheduleSlot::DAYS, [6 => true]),
             'assignmentsBySlot' => $assignments,
             'selectedSlot' => $selectedSlot,
+            'requestedSlots' => $requestedSlots->modelKeys(),
             'availableRepetitions' => $repetitions,
+            'requestConflicts' => $repetitions->mapWithKeys(fn (ActivityRepetition $repetition) => [
+                $repetition->id => $service->conflictsWithRequestedSlots($repetition, $requestedSlots),
+            ]),
             'conflicts' => $repetitions->mapWithKeys(fn (ActivityRepetition $repetition) => [
                 $repetition->id => array_map(
                     fn (ScheduleSlot $slot) => $slot->dayName().' '.$slot->timeRange(),
-                    $this->conflictingSlots($repetition, $assigned),
+                    $service->conflictingSlots($repetition, $assigned),
                 ),
             ]),
         ];
     }
 
-    private function isCompatible(Activity $activity, User $user): bool
-    {
-        $profile = $user->studentProfile;
-        $studentGroup = $profile?->trackGroup();
-        $studentTrack = $profile?->schoolClass?->track;
-
-        return ($activity->track_group === null || $activity->track_group === TrackGroup::TUTTI || $activity->track_group === $studentGroup)
-            && ($activity->track === null || ($studentTrack !== null && in_array($studentTrack->value, $activity->track->includedValues(), true)));
-    }
-
-    /** @return \Illuminate\Database\Eloquent\Collection<int, ActivityRepetition> */
-    private function assignedRepetitions(User $user): \Illuminate\Database\Eloquent\Collection
-    {
-        return ActivityRepetition::query()
-            ->whereHas('students', fn (Builder $query) => $query->where('users.id', $user->id))
-            ->with(['activity', 'repetitionSlots.scheduleSlot'])
-            ->get();
-    }
-
-    /**
-     * @param  Collection<int, ActivityRepetition>  $assigned
-     * @return list<ScheduleSlot>
-     */
-    private function conflictingSlots(ActivityRepetition $repetition, Collection $assigned): array
-    {
-        $conflicts = [];
-        foreach ($repetition->repetitionSlots as $candidate) {
-            foreach ($assigned as $other) {
-                if ($other->id === $repetition->id) {
-                    continue;
-                }
-
-                foreach ($other->repetitionSlots as $existing) {
-                    $first = $candidate->scheduleSlot;
-                    $second = $existing->scheduleSlot;
-                    if ($first->day_of_week === $second->day_of_week
-                        && $first->start_time < $second->end_time
-                        && $second->start_time < $first->end_time) {
-                        $conflicts[$first->id] = $first;
-
-                        continue 3;
-                    }
-                }
-            }
-        }
-
-        $conflicts = array_values($conflicts);
-        usort($conflicts, fn (ScheduleSlot $a, ScheduleSlot $b) => [$a->day_of_week, $a->start_time, $a->id] <=> [$b->day_of_week, $b->start_time, $b->id]);
-
-        return $conflicts;
-    }
 };
 ?>
 
@@ -252,16 +226,25 @@ new class extends Component
                                                     @endif
                                                     @if ($remedial)
                                                         <span>Rinforzo assegnato</span>
-                                                    @else
+                                                    @elseif ($repetition->pivot->origin === EnrollmentOrigin::STUDENT->value)
                                                         <flux:button size="sm" wire:click="unenroll({{ $repetition->id }})" wire:loading.attr="disabled">Annulla iscrizione</flux:button>
+                                                    @else
+                                                        <span>Attività assegnata</span>
                                                     @endif
                                                 </div>
                                             @endforeach
                                             @if ($slot->slot_number !== 3 && ! $assignmentsBySlot->has($slot->id))
-                                                <flux:button size="sm" wire:click="openCourseSelection({{ $slot->id }})" wire:loading.attr="disabled"
-                                                    :aria-label="'Scegli corsi per '.$slot->dayName().' '.$slot->timeRange()">
-                                                    Scegli corsi
-                                                </flux:button>
+                                                @if (in_array($slot->id, $requestedSlots))
+                                                    <div class="flex w-full flex-col gap-2 rounded-lg border border-sky-200 bg-sky-50 p-3 text-center text-xs dark:border-sky-800 dark:bg-sky-950/30">
+                                                        <strong class="text-sm">In attesa di assegnazione</strong>
+                                                        <flux:button size="sm" wire:click="cancelAssignmentRequest({{ $slot->id }})" wire:loading.attr="disabled">Annulla richiesta</flux:button>
+                                                    </div>
+                                                @else
+                                                    <flux:button size="sm" wire:click="openCourseSelection({{ $slot->id }})" wire:loading.attr="disabled"
+                                                        :aria-label="'Scegli corsi per '.$slot->dayName().' '.$slot->timeRange()">
+                                                        Scegli corsi
+                                                    </flux:button>
+                                                @endif
                                             @endif
                                         </div>
                                     @else
@@ -289,7 +272,7 @@ new class extends Component
             <flux:error name="selection" />
             @if ($selectedSlot)
                 <div class="flex max-h-[60vh] flex-col gap-3 overflow-y-auto">
-                    @forelse ($availableRepetitions as $repetition)
+                    @foreach ($availableRepetitions as $repetition)
                         @php($assignment = $repetition->repetitionSlots->firstWhere('schedule_slot_id', $selectedSlot->id))
                         <div wire:key="available-{{ $repetition->id }}" class="flex flex-col gap-2 rounded-lg border border-violet-200 bg-violet-50/70 p-4 text-sm dark:border-violet-800 dark:bg-violet-950/30">
                             <strong>{{ $repetition->activity->title }}</strong>
@@ -321,13 +304,21 @@ new class extends Component
                             @if ($conflicts[$repetition->id] !== [])
                                 <span class="rounded-lg bg-red-100 p-3 text-red-900 dark:bg-red-950 dark:text-red-100">Sovrapposizione con un'altra attività già assegnata ({{ implode('; ', $conflicts[$repetition->id]) }})</span>
                             @endif
-                            @if ($conflicts[$repetition->id] === [])
+                            @if ($requestConflicts[$repetition->id])
+                                <span>Annulla la richiesta di assegnazione prima di scegliere questo corso.</span>
+                            @endif
+                            @if ($conflicts[$repetition->id] === [] && ! $requestConflicts[$repetition->id])
                                 <flux:button size="sm" variant="primary" wire:click="enroll({{ $repetition->id }})" wire:loading.attr="disabled">Scegli</flux:button>
                             @endif
                         </div>
-                    @empty
-                        <flux:text>Nessun corso disponibile per questo slot.</flux:text>
-                    @endforelse
+                    @endforeach
+                    @if (! in_array($selectedSlot->id, $requestedSlots) && $selectedSlot->slot_number !== 3)
+                        <div class="flex flex-col gap-2 rounded-lg border border-amber-200 bg-amber-50 p-4 text-sm dark:border-amber-800 dark:bg-amber-950/30">
+                            <strong>Assegnami a un corso scelto dallo staff</strong>
+                            <span>Non ho trovato nessun corso di mio gradimento o disponibile. Voglio che lo staff, nei prossimi giorni, decida per me quale corso seguire. Sono consapevole del fatto che non potrò modificare il corso che verrà scelto per me.</span>
+                            <flux:button size="sm" variant="danger" wire:click="requestAssignment" wire:loading.attr="disabled">Ho capito</flux:button>
+                        </div>
+                    @endif
                 </div>
             @endif
         </div>

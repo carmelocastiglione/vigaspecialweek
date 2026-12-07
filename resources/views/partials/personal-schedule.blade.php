@@ -38,6 +38,11 @@
                                                 <span>{{ $assignment->classroom?->description ?? 'Aula non assegnata' }}{{ filled($assignment->classroom?->internal_id) ? ' ('.$assignment->classroom->internal_id.')' : '' }}</span>
                                             </div>
                                         @endforeach
+                                        @if ($isStudentSchedule && in_array($slot->id, $requestedSlots))
+                                            <div class="flex w-full flex-col gap-1 rounded-lg border border-sky-200 bg-sky-50 p-3 text-center text-xs leading-relaxed shadow-sm dark:border-sky-800 dark:bg-sky-950/30">
+                                                <span class="text-sm font-semibold">In attesa di assegnazione</span>
+                                            </div>
+                                        @endif
                                     </div>
                                 @else
                                     <span class="text-zinc-400 dark:text-zinc-600">—</span>

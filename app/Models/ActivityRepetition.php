@@ -73,6 +73,6 @@ class ActivityRepetition extends Model
     /** @return BelongsToMany<User, $this> */
     public function students(): BelongsToMany
     {
-        return $this->belongsToMany(User::class, 'activity_repetition_student')->withTimestamps();
+        return $this->belongsToMany(User::class, 'activity_repetition_student')->withPivot('origin')->withTimestamps();
     }
 }
