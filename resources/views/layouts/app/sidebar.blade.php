@@ -120,18 +120,27 @@
 
             <flux:spacer />
 
-            @can('admin.site')
             <flux:sidebar.nav>
+                @can('admin.site')
                 @role('admin')
                 <flux:sidebar.item icon="arrow-up-tray" :href="route('imports.index')" :current="request()->routeIs('imports.*')" wire:navigate>
                     Importa dati
                 </flux:sidebar.item>
                 @endrole
                 <flux:sidebar.item icon="cog-6-tooth" :href="route('settings.admin.index')" :current="request()->routeIs('settings.*')" wire:navigate>
-                        Impostazioni
-                    </flux:sidebar.item>
+                    Impostazioni
+                </flux:sidebar.item>
+                @endcan
+                @role('admin')
+                <flux:sidebar.item icon="lifebuoy" :href="route('admin.support-requests.index')" :current="request()->routeIs('admin.support-requests.*')" :badge="$openSupportRequestsCount" wire:navigate>
+                    Richieste supporto
+                </flux:sidebar.item>
+                @else
+                <flux:sidebar.item icon="lifebuoy" :href="route('support-requests.create')" :current="request()->routeIs('support-requests.*')" wire:navigate>
+                    Richieste supporto
+                </flux:sidebar.item>
+                @endrole
             </flux:sidebar.nav>
-            @endcan
 
             <x-desktop-user-menu class="hidden lg:block" :name="auth()->user()->name" />
             

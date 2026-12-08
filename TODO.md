@@ -2,9 +2,6 @@
 
 ## Alta priorità (funzionalità critiche)
 
-### Da fare il prima possibile
-- Segnalazione problemi di accesso al login (nella dashboard?)
-
 ### Ottimizzazioni
 - Mettere un limite agli utenti attivi (campo last_activity in sessions inferiore a 10 minuti?). Aggiungere in impostazioni generali il selettore per abilitare/disabilitare la limitazione a x utenti contemporaneamente. Mostrare una pagina dove viene indicato che il limite è stato raggiunto.
 - Ottimizzazione orario docenti e studenti per ricerche di massa

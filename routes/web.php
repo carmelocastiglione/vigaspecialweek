@@ -4,6 +4,7 @@ use App\Enums\ActivityType;
 use App\Http\Controllers\Auth\SocialAuthController;
 use App\Http\Controllers\DashboardController;
 use App\Http\Controllers\ImpersonationController;
+use App\Http\Controllers\SupportRequestController;
 use App\Models\Activity;
 use Illuminate\Support\Facades\Route;
 
@@ -11,6 +12,9 @@ Route::view('/', 'home')->name('home');
 
 // Login con email
 Route::view('/login/email', 'pages.auth.login-email')->name('auth.email');
+
+Route::get('/supporto', [SupportRequestController::class, 'create'])->name('support-requests.create');
+Route::post('/supporto', [SupportRequestController::class, 'store'])->middleware('throttle:10,1')->name('support-requests.store');
 
 // Login con Google
 Route::get('/auth/google', [SocialAuthController::class, 'redirectToGoogle'])->name('auth.google.redirect');
@@ -39,6 +43,9 @@ Route::middleware(['auth', 'verified', 'role:teacher'])->group(function () {
 });
 
 Route::middleware(['auth', 'verified', 'role:admin'])->prefix('admin')->group(function () {
+    Route::get('/support-requests', [SupportRequestController::class, 'index'])->name('admin.support-requests.index');
+    Route::get('/support-requests/{supportRequest}', [SupportRequestController::class, 'show'])->name('admin.support-requests.show');
+    Route::patch('/support-requests/{supportRequest}', [SupportRequestController::class, 'update'])->name('admin.support-requests.update');
     Route::livewire('/activity-assignments', 'pages::admin.activity-assignments')->name('admin.activity-assignments');
     Route::livewire('/imports', 'pages::imports.index')->name('imports.index');
     Route::livewire('/schedule', 'pages::schedule.index')->name('admin.schedule');

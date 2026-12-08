@@ -3,6 +3,7 @@
 namespace App\Providers;
 
 use App\Models\Activity;
+use App\Models\SupportRequest;
 use App\Services\SettingsService;
 use App\View\Composers\LayoutComposer;
 use Carbon\CarbonImmutable;
@@ -70,6 +71,9 @@ class AppServiceProvider extends ServiceProvider
                 'teacherSchedulePublished' => $settings->isPublished(SettingsService::TEACHER_SCHEDULE_PUBLISHED),
                 'studentSchedulePublished' => $settings->isPublished(SettingsService::STUDENT_SCHEDULE_PUBLISHED),
                 'courseSelectionPublished' => $settings->isPublished(SettingsService::COURSE_SELECTION_PUBLISHED),
+                'openSupportRequestsCount' => auth()->user()?->hasRole('admin')
+                    ? SupportRequest::query()->whereIn('status', ['new', 'in_progress'])->count()
+                    : 0,
             ]);
         });
     }

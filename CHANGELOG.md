@@ -1,5 +1,8 @@
 # Changelog
 
+2026-12-08:
+- Aggiunta invio e gestione delle richieste di supporto
+
 2026-12-07:
 - Richieste di assegnazione per gli studenti e pagina amministrativa per gestire richieste e slot senza attività
 - Le richieste di assegnazione in attesa bloccano la scelta di corsi sovrapposti fino al loro annullamento

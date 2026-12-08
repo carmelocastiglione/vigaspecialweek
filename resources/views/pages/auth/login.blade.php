@@ -16,5 +16,6 @@
         <flux:text class="text-center">
             Usa questa opzione se ti è stata fornita un'email e una password per accedere
         </flux:text>
+        <flux:link class="text-center" :href="route('support-requests.create', ['category' => 'login'])">Problemi di accesso?</flux:link>
     </div>
 </x-layouts::auth>
