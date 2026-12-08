@@ -16,7 +16,6 @@
 - Aggiungere slot a disposizione (docenti)
 - Aggiungere orario studenti nelle viste orario di admin
 - Rendere la scelta delle preferenze e quella delle attività non possibile tramite switch in pannello admin
-- Riabilitare il divieto di comandi distruttivi in produzione su AppServiceProvider.php
 - Implementare registro presenze
 
 ## Media priorità (funzionalità importanti ma non critiche)

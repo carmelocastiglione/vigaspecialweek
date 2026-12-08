@@ -2,6 +2,7 @@
 
 2026-12-08:
 - Aggiunta invio e gestione delle richieste di supporto
+- Abilitato il divieto di comandi distruttivi in produzione
 
 2026-12-07:
 - Richieste di assegnazione per gli studenti e pagina amministrativa per gestire richieste e slot senza attività
