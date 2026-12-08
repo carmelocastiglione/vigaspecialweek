@@ -154,7 +154,7 @@ it('lets admins assign full courses and retains requests even when selection is 
     ActivityRepetitionSlot::factory()->create(['activity_repetition_id' => $full->id, 'schedule_slot_id' => $slot->id]);
     DB::table('activity_assignment_requests')->insert(['user_id' => $student->id, 'schedule_slot_id' => $slot->id]);
 
-    $this->actingAs($admin)->get(route('dashboard'))->assertSeeInOrder(['Dati utenti', 'Segnalazioni rinforzo', 'Assegnazione studenti']);
+    $this->actingAs($admin)->get(route('dashboard'))->assertSeeInOrder(['Dati utente', 'Segnalazioni rinforzo', 'Assegnazione studenti']);
     Livewire::actingAs($admin)->test('pages::admin.activity-assignments')
         ->assertSee('Rossi Ada')->assertSee('Richieste di assegnazione')->assertSee('Slot senza attività')
         ->call('openAssignment', $student->id, $slot->id)->assertSee('Corso completo')->assertSee('1 / 1 posti')

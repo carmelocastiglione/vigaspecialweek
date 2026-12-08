@@ -62,7 +62,7 @@
                 @endif
                 @endrole
                 @can('admin.site')
-                <flux:sidebar.group :heading="__('Administration')" class="grid">
+                <flux:sidebar.group heading="Configurazione" expandable :expanded="request()->routeIs('users.*', 'departments.*', 'categories.*', 'subjects.*', 'classrooms.*', 'school-classes.*', 'assignments.*')" class="grid">
                     <flux:sidebar.item icon="users" :href="route('users.index')" :current="request()->routeIs('users.*')" wire:navigate>
                         Utenti
                     </flux:sidebar.item>
@@ -88,6 +88,8 @@
                             </flux:sidebar.item>
                         @endcan
                     @endrole
+                </flux:sidebar.group>
+                <flux:sidebar.group heading="Attività" expandable :expanded="request()->routeIs('remedial-activities.*', 'enrichment-activities.*', 'admin.schedule')" class="grid">
                     <flux:sidebar.item icon="academic-cap" :href="route('remedial-activities.index')" :current="request()->routeIs('remedial-activities.*')" wire:navigate>
                         Rinforzi
                     </flux:sidebar.item>
@@ -101,11 +103,11 @@
                     @endrole
                 </flux:sidebar.group>
                 @role('admin')
-                <flux:sidebar.group heading="Dati utenti" class="grid">
+                <flux:sidebar.group heading="Dati utente" expandable :expanded="request()->routeIs('admin.likes', 'admin.recovery-recommendations', 'admin.recovery-recommendations.*', 'admin.activity-assignments')" class="grid">
                     <flux:sidebar.item icon="heart" :href="route('admin.likes')" :current="request()->routeIs('admin.likes')" wire:navigate>
                         Like
                     </flux:sidebar.item>
-                    <flux:sidebar.item icon="flag" :href="route('admin.recovery-recommendations')" :current="request()->routeIs('admin.recovery-recommendations.*')" wire:navigate>
+                    <flux:sidebar.item icon="flag" :href="route('admin.recovery-recommendations')" :current="request()->routeIs('admin.recovery-recommendations', 'admin.recovery-recommendations.*')" wire:navigate>
                         Segnalazioni rinforzo
                     </flux:sidebar.item>
                     <flux:sidebar.item icon="user-group" :href="route('admin.activity-assignments')" :current="request()->routeIs('admin.activity-assignments')" wire:navigate>
