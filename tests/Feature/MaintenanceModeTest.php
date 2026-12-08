@@ -3,7 +3,9 @@
 use App\Models\User;
 use App\Services\SettingsService;
 use Database\Seeders\RoleAndPermissionSeeder;
+use Illuminate\Http\Request;
 use Laravel\Socialite\Socialite;
+use Laravel\Socialite\Two\GoogleProvider;
 use Laravel\Socialite\Two\User as SocialiteUser;
 use Livewire\Livewire;
 
@@ -105,6 +107,35 @@ it('allows an admin to authenticate through Google during maintenance', function
     $this->assertAuthenticatedAs($admin);
     expect($admin->fresh()->google_id)->toBe('google-admin');
 });
+
+it('verifies the Google server certificate in every environment', function (string $environment) {
+    $this->app['env'] = $environment;
+    $user = User::factory()->create();
+    $googleUser = SocialiteUser::fake(['email' => $user->email, 'id' => 'google-user']);
+    $provider = new class($googleUser) extends GoogleProvider
+    {
+        public ?bool $verifiesCertificate = null;
+
+        public function __construct(private SocialiteUser $googleUser)
+        {
+            parent::__construct(Request::create('/auth/google/callback'), '', '', '');
+        }
+
+        public function user(): SocialiteUser
+        {
+            $this->verifiesCertificate = $this->getHttpClient()->getConfig('verify');
+
+            return $this->googleUser;
+        }
+    };
+    Socialite::shouldReceive('driver')->once()->with('google')->andReturn($provider);
+
+    $this->get(route('auth.google.callback'))
+        ->assertRedirect(route('dashboard', absolute: false));
+
+    expect($provider->verifiesCertificate)->toBeTrue();
+    $this->assertAuthenticatedAs($user);
+})->with(['local', 'staging', 'production']);
 
 it('lets an admin disable maintenance from general settings and restores access', function () {
     $this->seed(RoleAndPermissionSeeder::class);

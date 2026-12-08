@@ -5,7 +5,6 @@ namespace App\Http\Controllers\Auth;
 use App\Http\Controllers\Controller;
 use App\Models\User;
 use App\Services\SettingsService;
-use GuzzleHttp\Client;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Log;
 use Laravel\Socialite\Facades\Socialite;
@@ -42,11 +41,6 @@ class SocialAuthController extends Controller
             if ($googleProvider instanceof AbstractProvider) {
                 $googleUser = $googleProvider
                     ->stateless()
-                    ->setHttpClient(
-                        new Client([
-                            'verify' => app()->environment('production'), // Disable SSL verification in local/staging
-                        ])
-                    )
                     ->user();
             } else {
                 $googleUser = $googleProvider->user();
