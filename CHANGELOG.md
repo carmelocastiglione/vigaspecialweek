@@ -5,6 +5,7 @@
 - Implementata esportazione like alle attività
 - Implementata esportazione segnalazione rinforzi
 - Migliorata visualizzazione tabella Segnalazioni rinforzo
+- Aggiunta visualizzazione orario studenti nelle viste orario di admin
 
 2026-12-08:
 - Aggiunta invio e gestione delle richieste di supporto

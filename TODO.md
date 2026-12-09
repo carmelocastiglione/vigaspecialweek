@@ -17,7 +17,6 @@
 
 ### Altro
 - Aggiungere slot a disposizione (docenti)
-- Aggiungere orario studenti nelle viste orario di admin
 - Rendere la scelta delle preferenze e quella delle attività non possibile tramite switch in pannello admin
 - Implementare registro presenze
 
@@ -27,7 +26,6 @@
 - Miglioramenti lato orario docenti (esempio: quando assegno un docente ad uno slot, voglio vedere prima le ripetizioni già assegnate a quello slot)
 - In orario admin, togliere l'assegnazione della stessa ripetizione allo stesso slot
 - Controllare gli svuotamenti nella pagina import (pare che non funzioni per potenziamenti e forse rinforzi, bloccandoli)
-- Abilitare il login degli studenti solo dopo una data
 - In dashboard, controllare "avanzamento delle attività": quanti utenti hanno fatto le attività richieste (docenti che hanno inviato i rinforzi, studenti che hanno messo like alle attività, etc)
 - In dashboard, aggiungere quante ripetizioni sono senza aula o slot assegnato
 - Aggiungere attività "cuscinetto" (tipo Help Desk)
@@ -39,6 +37,7 @@
 - Mettere scadenze per ruolo
 - Al momento nella pagina di Segnalazione rinforzi, quando si assegna uno studente ad un corso di rinforzo vengono mostrati solamente i corsi disponibili per il suo anno e per quella materia. Valutare se mostrare anche corsi compatibili per altri anni o materie.
 - Aggiungere pulsante per abilitare/disabilitare il login per gli studenti (è possibile limitare già adesso l'accesso in modalità manutenzione)
+- Abilitare il login degli studenti solo dopo una data (serve?)
 
 ## Facoltativa (miglioramenti opzionali)
 - Aggiungere import coordinatori di classe

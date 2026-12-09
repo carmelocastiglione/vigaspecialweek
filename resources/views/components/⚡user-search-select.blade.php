@@ -1,6 +1,7 @@
 <?php
 
 use App\Models\User;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Support\Facades\DB;
 use Livewire\Attributes\Computed;
@@ -19,6 +20,9 @@ new class extends Component
 
     #[Locked]
     public bool $teachersOnly = false;
+
+    #[Locked]
+    public bool $studentsOnly = false;
 
     public string $term = '';
 
@@ -39,6 +43,7 @@ new class extends Component
     {
         $user = User::query()
             ->when($this->teachersOnly, fn ($query) => $query->teachers())
+            ->when($this->studentsOnly, fn ($query) => $query->where(fn (Builder $query) => $query->role('student')->orWhereHas('studentProfile')))
             ->findOrFail($userId);
 
         $this->value = $user->id;
@@ -62,11 +67,13 @@ new class extends Component
 
         return User::query()
             ->when($this->teachersOnly, fn ($query) => $query->teachers())
+            ->when($this->studentsOnly, fn ($query) => $query->where(fn (Builder $query) => $query->role('student')->orWhereHas('studentProfile')))
             ->when($this->filtering && $term !== '', function ($query) use ($term): void {
                 $query->where(function ($query) use ($term): void {
                     $query->whereLike('name', "%{$term}%")
                         ->orWhereLike('surname', "%{$term}%")
-                        ->orWhereLike(DB::raw("CONCAT(name, ' ', surname)"), "%{$term}%");
+                        ->orWhereLike(DB::raw("CONCAT(name, ' ', surname)"), "%{$term}%")
+                        ->orWhereLike(DB::raw("CONCAT(surname, ' ', name)"), "%{$term}%");
                 });
             })
             ->orderBy('surname')
