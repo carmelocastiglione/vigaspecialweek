@@ -4,6 +4,7 @@
 - Nella pagina di login, tolto il pulsante di accesso con email e password, sostituito con un link
 - Implementata esportazione like alle attività
 - Implementata esportazione segnalazione rinforzi
+- Migliorata visualizzazione tabella Segnalazioni rinforzo
 
 2026-12-08:
 - Aggiunta invio e gestione delle richieste di supporto

@@ -116,10 +116,10 @@ new class extends Component
 
     <flux:card>
         @if ($assignments->isNotEmpty())
-            <flux:table>
+            <flux:table class="w-full">
                 <flux:table.columns>
                     <flux:table.column>Docente</flux:table.column>
-                    <flux:table.column>Materia</flux:table.column>
+                    <flux:table.column class="w-40">Materia</flux:table.column>
                     <flux:table.column>Classe</flux:table.column>
                     <flux:table.column>Segnalazioni</flux:table.column>
                     <flux:table.column>Corsi disp.</flux:table.column>
@@ -130,9 +130,9 @@ new class extends Component
                 <flux:table.rows>
                     @foreach ($assignments as $assignment)
                         <flux:table.row wire:key="assignment-{{ $assignment->id }}">
-                            <flux:table.cell>{{ $assignment->teacherProfile->user->surname }} {{ $assignment->teacherProfile->user->name }}</flux:table.cell>
-                            <flux:table.cell>{{ $assignment->subject?->description }}</flux:table.cell>
-                            <flux:table.cell>{{ $assignment->schoolClass?->description }}</flux:table.cell>
+                            <flux:table.cell class="max-w-0 truncate" title="{{ $assignment->teacherProfile->user->surname }} {{ $assignment->teacherProfile->user->name }}">{{ $assignment->teacherProfile->user->surname }} {{ $assignment->teacherProfile->user->name }}</flux:table.cell>
+                            <flux:table.cell class="max-w-40 truncate" title="{{ $assignment->subject?->description }}">{{ $assignment->subject?->description }}</flux:table.cell>
+                            <flux:table.cell class="max-w-0 truncate" title="{{ $assignment->schoolClass?->description }}">{{ $assignment->schoolClass?->description }}</flux:table.cell>
                             <flux:table.cell>{{ $assignment->recommended_students_count }}</flux:table.cell>
                             <flux:table.cell>{{ $assignment->available_repetitions_count }}</flux:table.cell>
                             <flux:table.cell>
