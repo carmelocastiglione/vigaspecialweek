@@ -12,8 +12,7 @@
 
 ### Scelta attività studenti
 - Ottimizzazione pagina scelta corso per gli studenti (esempio: evitare di assegnare nello stesso momento più studenti allo stesso corso se i posti sono limitati = controllo capacità, verificare che sia impossibile iscriversi ad un corso pieno che diventa pieno mentre lo studente seleziona)
-- Migliorare pagina admin gestione assegnazioni
-- Permettere un pulsante per l'assegnazione automatica e di rifare l'assegnazione automatica degli studenti ai corsi
+- Implementare algoritmo di assegnazione automatica degli studenti ai corsi
 
 ### Altro
 - Aggiungere slot a disposizione (docenti)

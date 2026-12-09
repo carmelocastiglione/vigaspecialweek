@@ -6,6 +6,8 @@
 - Implementata esportazione segnalazione rinforzi
 - Migliorata visualizzazione tabella Segnalazioni rinforzo
 - Aggiunta visualizzazione orario studenti nelle viste orario di admin
+- Ridisegnata la pagina di gestione assegnazioni degli studenti senza attività scelte
+- Implementate assegnazioni singole e multiple per studenti che non hanno ancora scelto attività
 
 2026-12-08:
 - Aggiunta invio e gestione delle richieste di supporto
