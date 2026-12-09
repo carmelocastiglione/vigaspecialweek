@@ -3,6 +3,7 @@
 use App\Enums\ActivityType;
 use App\Http\Controllers\Auth\SocialAuthController;
 use App\Http\Controllers\DashboardController;
+use App\Http\Controllers\ExportController;
 use App\Http\Controllers\ImpersonationController;
 use App\Http\Controllers\SupportRequestController;
 use App\Models\Activity;
@@ -48,6 +49,8 @@ Route::middleware(['auth', 'verified', 'role:admin'])->prefix('admin')->group(fu
     Route::patch('/support-requests/{supportRequest}', [SupportRequestController::class, 'update'])->name('admin.support-requests.update');
     Route::livewire('/activity-assignments', 'pages::admin.activity-assignments')->name('admin.activity-assignments');
     Route::livewire('/imports', 'pages::imports.index')->name('imports.index');
+    Route::livewire('/exports', 'pages::exports.index')->name('exports.index');
+    Route::get('/exports/{type}', [ExportController::class, 'download'])->name('exports.download');
     Route::livewire('/schedule', 'pages::schedule.index')->name('admin.schedule');
     // Impostazioni amministrative
     Route::livewire('/settings', 'pages::settings.admin.index')->name('settings.admin.index');

@@ -123,8 +123,11 @@
             <flux:sidebar.nav>
                 @can('admin.site')
                 @role('admin')
-                <flux:sidebar.item icon="arrow-up-tray" :href="route('imports.index')" :current="request()->routeIs('imports.*')" wire:navigate>
+                <flux:sidebar.item icon="arrow-down-tray" :href="route('imports.index')" :current="request()->routeIs('imports.*')" wire:navigate>
                     Importa dati
+                </flux:sidebar.item>
+                <flux:sidebar.item icon="arrow-up-tray" :href="route('exports.index')" :current="request()->routeIs('exports.*')" wire:navigate>
+                    Esporta dati
                 </flux:sidebar.item>
                 @endrole
                 <flux:sidebar.item icon="cog-6-tooth" :href="route('settings.admin.index')" :current="request()->routeIs('settings.*')" wire:navigate>
