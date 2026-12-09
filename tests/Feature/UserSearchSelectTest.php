@@ -1,5 +1,6 @@
 <?php
 
+use App\Models\StudentProfile;
 use App\Models\TeacherProfile;
 use App\Models\User;
 use Database\Seeders\RoleAndPermissionSeeder;
@@ -75,4 +76,26 @@ it('finds teachers by name, surname or full name regardless of case', function (
     'name' => ['mArIo'],
     'surname' => ['ROSSI'],
     'full name' => ['mARIO rOSSI'],
+    'surname and name' => ['rOSSI mARIO'],
 ]);
+
+it('searches and selects only users with a student role or profile when restricted to students', function (string $term) {
+    $this->seed(RoleAndPermissionSeeder::class);
+    $student = User::factory()->create(['name' => 'Ada', 'surname' => 'Rossi']);
+    $student->assignRole('student');
+    $profile = StudentProfile::factory()->create();
+    $teacher = User::factory()->create(['name' => 'Ada', 'surname' => 'Rossi']);
+    $teacher->assignRole('teacher');
+
+    $component = Livewire::test('user-search-select', ['studentsOnly' => true])
+        ->assertSee($profile->user->email)
+        ->set('term', $term)
+        ->assertSee($student->email)
+        ->assertDontSee($teacher->email)
+        ->call('select', $student->id)
+        ->assertSet('value', $student->id)
+        ->set('term', 'altro')
+        ->assertSet('value', null);
+
+    expect(fn () => $component->call('select', $teacher->id))->toThrow(ModelNotFoundException::class);
+})->with(['ada', 'rossi', 'ada rossi', 'rossi ada']);

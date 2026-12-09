@@ -6,7 +6,9 @@ use App\Models\ActivityRepetitionSlot;
 use App\Models\Classroom;
 use App\Models\ScheduleSlot;
 use App\Models\User;
+use App\Services\ActivityAssignmentService;
 use App\Services\SettingsService;
+use Flux\Flux;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Livewire\Attributes\Locked;
@@ -18,6 +20,10 @@ new class extends Component
     public string $view = 'summary';
 
     public ?int $selectedId = null;
+
+    public string $repetitionSearch = '';
+
+    public bool $filteringRepetitions = false;
 
     public bool $showDetails = false;
 
@@ -46,7 +52,7 @@ new class extends Component
 
     public function updatedView(): void
     {
-        $this->reset('selectedId');
+        $this->reset('selectedId', 'repetitionSearch', 'filteringRepetitions');
         $this->closeEditor();
         $this->closeDetails();
     }
@@ -54,6 +60,42 @@ new class extends Component
     public function updatedSelectedId(): void
     {
         $this->closeEditor();
+    }
+
+    public function updatedRepetitionSearch(): void
+    {
+        $this->filteringRepetitions = true;
+        $this->selectedId = null;
+        $this->closeEditor();
+    }
+
+    public function selectRepetition(int $repetitionId): void
+    {
+        abort_unless($this->view === 'repetitions', 404);
+        $repetition = ActivityRepetition::query()
+            ->whereHas('activity', fn (Builder $query) => $query->whereIn('activity_type', [ActivityType::REMEDIAL->value, ActivityType::ENRICHMENT->value]))
+            ->with('activity')->findOrFail($repetitionId);
+        $this->selectedId = $repetition->id;
+        $this->repetitionSearch = $this->repetitionLabel($repetition);
+        $this->filteringRepetitions = false;
+        $this->closeEditor();
+    }
+
+    public function restoreRepetitionSearch(): void
+    {
+        $resource = $this->selectedResource();
+        $this->repetitionSearch = $resource instanceof ActivityRepetition ? $this->repetitionLabel($resource->load('activity')) : '';
+        $this->filteringRepetitions = false;
+    }
+
+    private function repetitionLabel(ActivityRepetition $repetition): string
+    {
+        return implode(' · ', array_filter([
+            $repetition->activity->title,
+            $repetition->activity->activity_type->label(),
+            $repetition->repetition !== null ? 'Ripetizione '.$repetition->repetition : null,
+            filled($repetition->name) ? $repetition->name : null,
+        ], fn ($part) => $part !== null));
     }
 
     private function selectedResource(): User|Classroom|ActivityRepetition|null
@@ -64,6 +106,7 @@ new class extends Component
 
         return match ($this->view) {
             'teachers' => User::query()->teachers()->find($this->selectedId),
+            'students' => User::query()->where(fn (Builder $query) => $query->role('student')->orWhereHas('studentProfile'))->find($this->selectedId),
             'classrooms' => Classroom::query()->find($this->selectedId),
             'repetitions' => ActivityRepetition::query()->whereHas('activity', fn (Builder $query) => $query->whereIn('activity_type', [ActivityType::REMEDIAL->value, ActivityType::ENRICHMENT->value]))->find($this->selectedId),
             default => null,
@@ -78,6 +121,7 @@ new class extends Component
                 abort_if($this->selectedId === null, 404);
                 $query->forTeacher($this->selectedId);
             })
+            ->when($this->view === 'students', fn (Builder $query) => $query->whereHas('activityRepetition.students', fn (Builder $query) => $query->where('users.id', $this->selectedId)))
             ->when($this->view === 'classrooms', fn (Builder $query) => $query->where('classroom_id', $this->selectedId))
             ->when($this->view === 'repetitions', fn (Builder $query) => $query->where('activity_repetition_id', $this->selectedId));
     }
@@ -98,6 +142,7 @@ new class extends Component
 
     public function openAssignment(int $assignmentId): void
     {
+        abort_if($this->view === 'students', 404);
         abort_unless($this->view === 'summary' ? $this->showDetails && $this->detailsSlotId !== null : $this->selectedResource(), 404);
         $assignment = $this->assignments()
             ->when($this->view === 'summary', fn (Builder $query) => $query->where('schedule_slot_id', $this->detailsSlotId))
@@ -108,6 +153,15 @@ new class extends Component
         $this->editorRepetitionId = $assignment->activity_repetition_id;
         $this->editorVersion++;
         $this->showEditor = true;
+    }
+
+    public function assignStudent(int $repetitionId): void
+    {
+        abort_unless($this->view === 'students' && $this->showEditor && $this->selectedId !== null && $this->editorSlotId !== null && $this->selectedResource(), 404);
+        $this->resetValidation('selection');
+        app(ActivityAssignmentService::class)->assignFromSchedule($this->selectedId, $repetitionId, $this->editorSlotId);
+        $this->closeEditor();
+        Flux::toast(text: 'Studente assegnato alla ripetizione.', variant: 'success');
     }
 
     public function openDetails(int $slotId): void
@@ -144,6 +198,7 @@ new class extends Component
     public function closeEditor(): void
     {
         $this->reset('editorSlotId', 'editorAssignmentId', 'editorRepetitionId', 'showEditor');
+        $this->resetValidation('selection');
         $this->editorVersion++;
     }
 
@@ -151,12 +206,28 @@ new class extends Component
     {
         $resource = $this->selectedResource();
         $scheduleSlots = ScheduleSlot::query()->orderBy('slot_number')->orderBy('day_of_week')->get();
-        $repetitions = $this->view === 'repetitions' || $this->editorSlotId !== null
+        $repetitions = $this->editorSlotId !== null && $this->view !== 'students'
             ? ActivityRepetition::query()
                 ->whereHas('activity', fn (Builder $query) => $query->whereIn('activity_type', [ActivityType::REMEDIAL->value, ActivityType::ENRICHMENT->value]))
                 ->with(['activity.user', 'activity.secondaryUser', 'user', 'secondaryUser'])->get()
                 ->sortBy(fn (ActivityRepetition $repetition) => mb_strtolower($repetition->activity->title))
                 ->values()
+            : collect();
+        $repetitionOptions = $this->view === 'repetitions'
+            ? ActivityRepetition::query()
+                ->join('activities', 'activities.id', '=', 'activity_repetitions.activity_id')
+                ->whereIn('activities.activity_type', [ActivityType::REMEDIAL->value, ActivityType::ENRICHMENT->value])
+                ->when($this->filteringRepetitions && trim($this->repetitionSearch) !== '', fn (Builder $query) => $query->whereLike('activities.title', '%'.trim($this->repetitionSearch).'%'))
+                ->with('activity')->orderBy('activities.title')->orderBy('activity_repetitions.id')
+                ->limit(30)->get(['activity_repetitions.*'])
+                ->map(fn (ActivityRepetition $repetition) => ['id' => $repetition->id, 'label' => $this->repetitionLabel($repetition)])
+            : collect();
+        $studentRepetitions = $this->view === 'students' && $resource && $this->showEditor && $this->editorSlotId !== null
+            ? ActivityRepetition::query()
+                ->whereHas('activity', fn (Builder $query) => $query->whereIn('activity_type', [ActivityType::REMEDIAL->value, ActivityType::ENRICHMENT->value]))
+                ->whereHas('repetitionSlots', fn (Builder $query) => $query->where('schedule_slot_id', $this->editorSlotId))
+                ->with(['activity', 'repetitionSlots.scheduleSlot'])->withCount('students')->get()
+                ->sortBy(fn (ActivityRepetition $repetition) => mb_strtolower($repetition->activity->title))
             : collect();
         $editorRepetition = $this->editorSlotId !== null && $this->editorRepetitionId !== null
             ? $repetitions->firstWhere('id', $this->editorRepetitionId)
@@ -206,17 +277,21 @@ new class extends Component
             'teacherSchedulePublished' => app(SettingsService::class)->isPublished(SettingsService::TEACHER_SCHEDULE_PUBLISHED),
             'studentSchedulePublished' => app(SettingsService::class)->isPublished(SettingsService::STUDENT_SCHEDULE_PUBLISHED),
             'resource' => $resource,
-            'teachers' => $this->view === 'teachers' ? User::query()->teachers()->orderBy('surname')->orderBy('name')->get() : collect(),
             'classrooms' => $this->view === 'classrooms' ? Classroom::query()->orderBy('description')->get()->sortBy(fn (Classroom $classroom) => mb_strtolower(filled($classroom->internal_id) ? $classroom->internal_id : $classroom->description)) : collect(),
             'repetitions' => $repetitions,
+            'repetitionOptions' => $repetitionOptions,
             'slotsByNumber' => $scheduleSlots->groupBy('slot_number'),
             'days' => $scheduleSlots->contains('day_of_week', 6) ? ScheduleSlot::DAYS : array_diff_key(ScheduleSlot::DAYS, [6 => true]),
             'assignmentsBySlot' => $assignmentsBySlot,
+            'requestedSlots' => $this->view === 'students' && $resource
+                ? app(ActivityAssignmentService::class)->pendingRequests()->where('activity_assignment_requests.user_id', $resource->id)->pluck('activity_assignment_requests.schedule_slot_id')->all()
+                : [],
             'studentCount' => $studentCount,
             'assignedStudentsBySlot' => $assignedStudentsBySlot,
             'detailsSlot' => $detailsSlot,
             'detailsAssignments' => $detailsAssignments,
             'editorRepetition' => $editorRepetition,
+            'studentRepetitions' => $studentRepetitions,
         ];
     }
 };
@@ -225,7 +300,7 @@ new class extends Component
 <div class="flex flex-col gap-6">
     <div>
         <flux:heading size="xl" level="1">Orario</flux:heading>
-        <flux:subheading size="lg">Consulta e modifica la pianificazione generale o per docente, aula o ripetizione.</flux:subheading>
+        <flux:subheading size="lg">Consulta e modifica la pianificazione generale o per docente, studente, aula o ripetizione.</flux:subheading>
     </div>
 
     @include('partials.publication-status', ['label' => 'Orario docenti', 'published' => $teacherSchedulePublished])
@@ -235,16 +310,14 @@ new class extends Component
         <flux:select wire:model.live="view" label="Vista">
             <flux:select.option value="summary">Riepilogo</flux:select.option>
             <flux:select.option value="teachers">Docenti</flux:select.option>
+            <flux:select.option value="students">Studenti</flux:select.option>
             <flux:select.option value="classrooms">Aule</flux:select.option>
             <flux:select.option value="repetitions">Ripetizioni</flux:select.option>
         </flux:select>
         @if ($view === 'teachers')
-            <flux:select wire:model.live="selectedId" label="Docente" wire:key="select-teacher">
-                <flux:select.option value="">Seleziona un docente</flux:select.option>
-                @foreach ($teachers as $teacher)
-                    <flux:select.option :value="$teacher->id" wire:key="teacher-{{ $teacher->id }}">{{ $teacher->surname }} {{ $teacher->name }}</flux:select.option>
-                @endforeach
-            </flux:select>
+            <livewire:user-search-select wire:model.live="selectedId" label="Docente" placeholder="Cerca per nome o cognome" :teachers-only="true" :key="'schedule-select-teacher'" />
+        @elseif ($view === 'students')
+            <livewire:user-search-select wire:model.live="selectedId" label="Studente" placeholder="Cerca per nome o cognome" :students-only="true" :key="'schedule-select-student'" />
         @elseif ($view === 'classrooms')
             <flux:select wire:model.live="selectedId" label="Aula" wire:key="select-classroom">
                 <flux:select.option value="">Seleziona un'aula</flux:select.option>
@@ -253,12 +326,25 @@ new class extends Component
                 @endforeach
             </flux:select>
         @elseif ($view === 'repetitions')
-            <flux:select wire:model.live="selectedId" label="Ripetizione" wire:key="select-repetition">
-                <flux:select.option value="">Seleziona una ripetizione</flux:select.option>
-                @foreach ($repetitions as $repetition)
-                    <flux:select.option :value="$repetition->id" wire:key="repetition-{{ $repetition->id }}">{{ $repetition->activity->title }} · {{ $repetition->activity->activity_type->label() }} · {{ $repetition->name ?: ($repetition->repetition !== null ? 'Ripetizione '.$repetition->repetition : 'Ripetizione senza nome') }}</flux:select.option>
-                @endforeach
-            </flux:select>
+            <flux:field
+                class="relative"
+                x-data="{ open: false }"
+                x-on:click.outside="if (open) { open = false; $wire.restoreRepetitionSearch(); }"
+                x-on:keydown.escape="if (open) { open = false; $wire.restoreRepetitionSearch(); }"
+                wire:key="select-repetition"
+            >
+                <flux:label>Ripetizione</flux:label>
+                <flux:input type="text" autocomplete="off" placeholder="Cerca per titolo dell'attività" wire:model.live.debounce.250ms="repetitionSearch" x-on:focus="open = true" x-on:click="open = true" />
+                <ul x-show="open" x-cloak class="absolute z-10 top-full mt-1 w-full max-h-60 overflow-y-auto rounded-lg border border-zinc-200 bg-white shadow-lg dark:border-zinc-700 dark:bg-zinc-800">
+                    @forelse ($repetitionOptions as $option)
+                        <li wire:key="repetition-option-{{ $option['id'] }}">
+                            <button type="button" wire:click="selectRepetition({{ $option['id'] }})" x-on:click="open = false" class="w-full px-3 py-2 text-left text-sm hover:bg-zinc-100 dark:hover:bg-zinc-700">{{ $option['label'] }}</button>
+                        </li>
+                    @empty
+                        <li class="px-3 py-2 text-sm text-zinc-500">Nessuna ripetizione trovata</li>
+                    @endforelse
+                </ul>
+            </flux:field>
         @endif
     </flux:card>
 
@@ -309,7 +395,11 @@ new class extends Component
                                                 @foreach ($assignmentsBySlot->get($slot->id, collect()) as $assignment)
                                                     @php($primaryTeacher = $assignment->effectiveTeacher())
                                                     @php($secondaryTeacher = $assignment->effectiveSecondaryTeacher())
-                                                    <button type="button" wire:key="assignment-{{ $assignment->id }}" wire:click="openAssignment({{ $assignment->id }})" class="flex w-full flex-col gap-1 rounded-lg border border-violet-200 bg-violet-50/70 p-3 text-left text-xs leading-relaxed text-zinc-600 shadow-sm transition hover:border-violet-400 hover:bg-violet-100 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-violet-600 dark:border-violet-800 dark:bg-violet-950/30 dark:text-zinc-300 dark:hover:border-violet-600 dark:hover:bg-violet-950/60">
+                                                    @if ($view === 'students')
+                                                        <div wire:key="assignment-{{ $assignment->id }}" class="flex w-full flex-col gap-1 rounded-lg border border-violet-200 bg-violet-50/70 p-3 text-left text-xs leading-relaxed text-zinc-600 shadow-sm dark:border-violet-800 dark:bg-violet-950/30 dark:text-zinc-300">
+                                                    @else
+                                                        <button type="button" wire:key="assignment-{{ $assignment->id }}" wire:click="openAssignment({{ $assignment->id }})" class="flex w-full flex-col gap-1 rounded-lg border border-violet-200 bg-violet-50/70 p-3 text-left text-xs leading-relaxed text-zinc-600 shadow-sm transition hover:border-violet-400 hover:bg-violet-100 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-violet-600 dark:border-violet-800 dark:bg-violet-950/30 dark:text-zinc-300 dark:hover:border-violet-600 dark:hover:bg-violet-950/60">
+                                                    @endif
                                                         <span class="text-sm font-semibold text-violet-950 dark:text-violet-100">{{ $assignment->activityRepetition->activity->title }}</span>
                                                         <span class="font-medium text-violet-700 dark:text-violet-300">{{ $assignment->activityRepetition->name ?: ($assignment->activityRepetition->repetition !== null ? 'Ripetizione '.$assignment->activityRepetition->repetition : 'Ripetizione senza nome') }}</span>
                                                         @if ($primaryTeacher || $secondaryTeacher)
@@ -317,8 +407,13 @@ new class extends Component
                                                         @endif
                                                         <span>{{ $assignment->classroom?->description ?? 'Aula non assegnata' }}{{ filled($assignment->classroom?->internal_id) ? ' ('.$assignment->classroom->internal_id.')' : '' }}</span>
                                                         @if ($assignment->registered_at)<span class="font-semibold text-violet-700 dark:text-violet-300">Registro chiuso</span>@endif
-                                                    </button>
+                                                    @if ($view === 'students')</div>@else</button>@endif
                                                 @endforeach
+                                                @if ($view === 'students' && in_array($slot->id, $requestedSlots))
+                                                    <div class="flex w-full flex-col gap-1 rounded-lg border border-sky-200 bg-sky-50 p-3 text-center text-xs leading-relaxed shadow-sm dark:border-sky-800 dark:bg-sky-950/30">
+                                                        <span class="text-sm font-semibold">In attesa di assegnazione</span>
+                                                    </div>
+                                                @endif
                                             @endif
                                             <flux:button type="button" size="sm" icon="plus" wire:click="openSlot({{ $slot->id }})" :aria-label="'Assegna ripetizione: '.$dayName.' '.$slot->timeRange()">Assegna</flux:button>
                                         </div>
@@ -366,6 +461,24 @@ new class extends Component
     <flux:modal wire:model.self="showEditor" class="max-w-3xl">
     @if (($resource || $view === 'summary') && $editorSlotId !== null)
         <div class="space-y-4">
+            @if ($view === 'students')
+                <flux:heading level="2">Assegna lo studente a una ripetizione</flux:heading>
+                <flux:text>{{ $resource->surname }} {{ $resource->name }} · {{ $slotsByNumber->flatten()->firstWhere('id', $editorSlotId)?->dayName() }} · {{ $slotsByNumber->flatten()->firstWhere('id', $editorSlotId)?->timeRange() }}</flux:text>
+                <flux:text>Puoi assegnare anche ripetizioni al completo. Le sovrapposizioni e le regole di assegnazione vengono controllate.</flux:text>
+                <flux:error name="selection" />
+                <div class="flex max-h-[60vh] flex-col gap-3 overflow-y-auto">
+                    @forelse ($studentRepetitions as $repetition)
+                        <div wire:key="student-repetition-{{ $repetition->id }}" class="flex flex-col gap-2 rounded-lg border p-3">
+                            <strong>{{ $repetition->activity->title }} · {{ $repetition->activity->activity_type->label() }} · {{ $repetition->name ?: ($repetition->repetition !== null ? 'Ripetizione '.$repetition->repetition : 'Ripetizione senza nome') }}</strong>
+                            <span>{{ $repetition->students_count }} / {{ $repetition->max_students }} posti</span>
+                            <span>Comprende: @foreach ($repetition->repetitionSlots as $assignment){{ $assignment->scheduleSlot->dayName() }} {{ $assignment->scheduleSlot->timeRange() }}{{ $loop->last ? '' : ', ' }}@endforeach</span>
+                            <flux:button size="sm" wire:click="assignStudent({{ $repetition->id }})" wire:loading.attr="disabled">Assegna</flux:button>
+                        </div>
+                    @empty
+                        <flux:text>Nessuna ripetizione programmata per questo slot.</flux:text>
+                    @endforelse
+                </div>
+            @else
             <div class="flex flex-wrap items-center gap-3 pr-10">
                 <flux:heading level="2">{{ $editorAssignmentId === null ? 'Nuova assegnazione' : 'Modifica assegnazione' }}</flux:heading>
                 @if ($editorAssignmentId !== null && $editorRepetition)
@@ -399,6 +512,7 @@ new class extends Component
                 />
             @elseif ($editorRepetitionId !== null)
                 <flux:text>Ripetizione non disponibile.</flux:text>
+            @endif
             @endif
         </div>
     @endif

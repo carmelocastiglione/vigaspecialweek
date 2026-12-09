@@ -108,14 +108,25 @@ class ActivityAssignmentService
 
     public function assign(int $userId, int $repetitionId, EnrollmentOrigin $origin, bool $enforceCapacity, ?int $slotId = null, bool $respectPendingRequests = false): void
     {
-        DB::transaction(function () use ($userId, $repetitionId, $origin, $enforceCapacity, $slotId, $respectPendingRequests): void {
-            $repetition = ActivityRepetition::query()->with(['activity', 'repetitionSlots.scheduleSlot'])
+        $this->assignInternal($userId, $repetitionId, $origin, $enforceCapacity, $slotId, $respectPendingRequests, false);
+    }
+
+    public function assignFromSchedule(int $userId, int $repetitionId, int $slotId): void
+    {
+        $this->assignInternal($userId, $repetitionId, EnrollmentOrigin::STAFF, false, $slotId, false, true);
+    }
+
+    private function assignInternal(int $userId, int $repetitionId, EnrollmentOrigin $origin, bool $enforceCapacity, ?int $slotId, bool $respectPendingRequests, bool $fromSchedule): void
+    {
+        DB::transaction(function () use ($userId, $repetitionId, $origin, $enforceCapacity, $slotId, $respectPendingRequests, $fromSchedule): void {
+            $repetition = ActivityRepetition::query()->with(['activity.remedialActivity', 'repetitionSlots.scheduleSlot'])
                 ->lockForUpdate()->findOrFail($repetitionId);
             $user = User::query()->lockForUpdate()->findOrFail($userId);
-            abort_unless($user->hasRole('student'), 403);
+            abort_unless($user->hasRole('student') || ($fromSchedule && $user->studentProfile()->exists()), 403);
 
-            if ($repetition->activity->activity_type !== ActivityType::ENRICHMENT
-                || ! $this->isCompatible($repetition->activity, $user)
+            $type = $repetition->activity->activity_type;
+            if (($type !== ActivityType::ENRICHMENT && ! ($fromSchedule && $type === ActivityType::REMEDIAL))
+                || ($type === ActivityType::ENRICHMENT && ! $this->isCompatible($repetition->activity, $user))
                 || $repetition->repetitionSlots->isEmpty()
                 || ($slotId !== null && ! $repetition->repetitionSlots->contains('schedule_slot_id', $slotId))) {
                 throw ValidationException::withMessages(['selection' => 'Questo corso non è disponibile per la tua scelta.']);
@@ -125,6 +136,12 @@ class ActivityAssignmentService
             }
             if ($enforceCapacity && $repetition->students()->count() >= $repetition->max_students) {
                 throw ValidationException::withMessages(['selection' => 'Il corso è già pieno.']);
+            }
+            $subjectId = $type === ActivityType::REMEDIAL ? $repetition->activity->remedialActivity?->subject_id : null;
+            if ($subjectId !== null && $user->assignedRepetitions()->whereHas('activity', fn ($query) => $query
+                ->where('activity_type', ActivityType::REMEDIAL->value)
+                ->whereHas('remedialActivity', fn ($query) => $query->where('subject_id', $subjectId)))->exists()) {
+                throw ValidationException::withMessages(['selection' => 'Lo studente è già assegnato a una ripetizione di rinforzo per questa materia.']);
             }
             if ($this->conflictingSlots($repetition, $this->assignedRepetitions($user)) !== []) {
                 throw ValidationException::withMessages(['selection' => 'Il corso si sovrappone a un’attività già assegnata.']);
