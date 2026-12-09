@@ -1,5 +1,8 @@
 # Changelog
 
+2026-12-09:
+- Nella pagina di login, tolto il pulsante di accesso con email e password, sostituito con un link
+
 2026-12-08:
 - Aggiunta invio e gestione delle richieste di supporto
 - Abilitato il divieto di comandi distruttivi in produzione

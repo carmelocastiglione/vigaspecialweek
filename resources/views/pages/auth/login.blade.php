@@ -12,10 +12,13 @@
 
         <flux:separator text="OPPURE" />
 
-        <flux:button variant="primary" class="w-full" href="{{ route('auth.email') }}">Entra con email e password</flux:button>
-        <flux:text class="text-center">
-            Usa questa opzione se ti è stata fornita un'email e una password per accedere
-        </flux:text>
-        <flux:link class="text-center" :href="route('support-requests.create', ['category' => 'login'])">Problemi di accesso?</flux:link>
+        <div class="text-center">
+            <flux:link :href="route('auth.email')">Entra con email e password</flux:link>
+            <p class="text-sm text-zinc-600 dark:text-zinc-400">(solo per amministratori)</p>
+        </div>
+
+        <div class="rounded-lg bg-violet-100 p-4 text-center dark:bg-violet-900/30">
+            <flux:link :href="route('support-requests.create', ['category' => 'login'])">Problemi di accesso?</flux:link>
+        </div>
     </div>
 </x-layouts::auth>
