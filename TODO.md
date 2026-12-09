@@ -3,9 +3,7 @@
 ## Alta priorità (funzionalità critiche)
 
 ### Export
-- Implementare esportazione like alle attività
-- Implementare esportazione segnalazione rinforzi
-- Implementare esportazione iscrizione studenti
+- Implementare esportazione iscrizione studenti alle ripetizioni dei corsi (manca credo la colonna "internal_id" per le ripetizioni)
 
 ### Ottimizzazioni
 - Mettere un limite agli utenti attivi (campo last_activity in sessions inferiore a 10 minuti?). Aggiungere in impostazioni generali il selettore per abilitare/disabilitare la limitazione a x utenti contemporaneamente. Mostrare una pagina dove viene indicato che il limite è stato raggiunto.
