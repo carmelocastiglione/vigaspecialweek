@@ -9,6 +9,20 @@ test('login screen can be rendered', function () {
     $response->assertOk();
 });
 
+test('login screen links to email access for administrators', function () {
+    $response = $this->get(route('login'));
+
+    $document = new DOMDocument;
+    $document->loadHTML($response->getContent(), LIBXML_NOERROR | LIBXML_NOWARNING);
+    $xpath = new DOMXPath($document);
+    $links = $xpath->query('//a[normalize-space()="Entra con email e password"]');
+    $description = $xpath->query('//p[normalize-space()="(solo per amministratori)" and not(ancestor::a)]');
+
+    expect($links)->toHaveCount(1)
+        ->and($links->item(0)->getAttribute('href'))->toBe(route('auth.email'))
+        ->and($description)->toHaveCount(1);
+});
+
 test('users can authenticate using the login screen', function () {
     $this->travelTo('2026-12-05 15:10:00');
     $user = User::factory()->create(['last_login_at' => now()->subDay()]);
