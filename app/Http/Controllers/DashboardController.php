@@ -95,7 +95,7 @@ class DashboardController extends Controller
                     ->whereHas('teacherProfile', fn (Builder $query) => $query->where('user_id', $user->id));
                 $data['assignmentCount'] = (clone $assignments)->count();
                 $data['assignments'] = $assignments->with(['schoolClass', 'subject'])->withCount('recommendedStudents')
-                    ->orderBy('id')->limit(5)->get();
+                    ->orderBy('id')->get();
             }
             if ($data['likesPublished']) {
                 $activities = Activity::query()->where('user_id', $user->id);

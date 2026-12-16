@@ -1,5 +1,8 @@
 # Changelog
 
+2026-12-16:
+- Nella dashboard docenti sono visibili tutte le assegnazioni, non solo le ultime 5.
+
 2026-12-09:
 - Nella pagina di login, tolto il pulsante di accesso con email e password, sostituito con un link
 - Implementata esportazione like alle attività
