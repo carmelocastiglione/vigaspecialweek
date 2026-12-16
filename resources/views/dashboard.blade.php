@@ -224,7 +224,7 @@
                                 <span class="rounded-xl bg-violet-100 p-2.5 text-violet-700 dark:bg-violet-900/50 dark:text-violet-300"><flux:icon.user-group aria-hidden="true" class="size-5" /></span>
                                 <div><h2 id="dashboard-classes" class="text-lg font-semibold text-zinc-900 dark:text-white">Riepilogo recuperi</h2><p class="text-sm text-zinc-500 dark:text-zinc-400">Il tuo riepilogo didattico</p></div>
                             </div>
-                            <flux:text class="mt-4">{{ $assignmentCount }} assegnazioni totali. @if ($assignmentCount > 5) Prime 5 assegnazioni: @endif</flux:text>
+                            <flux:text class="mt-4">{{ $assignmentCount }} assegnazioni totali.</flux:text>
                             <ul class="mt-4 space-y-2 text-sm text-zinc-700 dark:text-zinc-300">
                                 @forelse ($assignments as $assignment)
                                     <li class="flex flex-wrap items-center justify-between gap-2 rounded-xl bg-zinc-50 p-3 dark:bg-zinc-800">

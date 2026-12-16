@@ -360,6 +360,25 @@ it('shows teachers only their own assignments, recommendations and activity like
         ->assertDontSee('Dati da completare');
 });
 
+it('shows all of a teachers teaching assignments', function () {
+    $this->seed(RoleAndPermissionSeeder::class);
+    $teacher = TeacherProfile::factory()->create();
+    $teacher->user->assignRole('teacher');
+    $subject = Subject::factory()->create();
+
+    foreach (range(1, 6) as $number) {
+        $teacher->teachingAssignments()->create([
+            'school_class_id' => SchoolClass::factory()->create(['description' => 'Classe '.$number])->id,
+            'subject_id' => $subject->id,
+        ]);
+    }
+
+    $this->actingAs($teacher->user)->get(route('dashboard'))
+        ->assertSeeInOrder(['Classe 1', 'Classe 2', 'Classe 3', 'Classe 4', 'Classe 5', 'Classe 6'])
+        ->assertSee('6 assegnazioni totali.')
+        ->assertViewHas('assignments', fn ($assignments) => $assignments->count() === 6);
+});
+
 it('shows students only their own favorite activities', function () {
     $this->seed(RoleAndPermissionSeeder::class);
     $student = User::factory()->create();
