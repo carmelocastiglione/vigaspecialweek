@@ -13,6 +13,7 @@ use Illuminate\Database\Query\Builder;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\ValidationException;
+use LogicException;
 
 class ActivityAssignmentService
 {
@@ -48,8 +49,13 @@ class ActivityAssignmentService
                 }
 
                 foreach ($other->repetitionSlots as $existing) {
-                    if ($this->overlaps($candidate->scheduleSlot, $existing->scheduleSlot)) {
-                        $conflicts[$candidate->scheduleSlot->id] = $candidate->scheduleSlot;
+                    $candidateSlot = $candidate->scheduleSlot
+                        ?? throw new LogicException("Slot orario {$candidate->schedule_slot_id} non disponibile.");
+                    $existingSlot = $existing->scheduleSlot
+                        ?? throw new LogicException("Slot orario {$existing->schedule_slot_id} non disponibile.");
+
+                    if ($this->overlaps($candidateSlot, $existingSlot)) {
+                        $conflicts[$candidateSlot->id] = $candidateSlot;
 
                         continue 3;
                     }
@@ -280,8 +286,11 @@ class ActivityAssignmentService
         abort_unless($user->hasRole('student') || ($fromSchedule && $user->studentProfile()->exists()), 403);
 
         $type = $repetition->activity->activity_type;
-        if (($type !== ActivityType::ENRICHMENT && ! ($fromSchedule && $type === ActivityType::REMEDIAL))
-            || ($type === ActivityType::ENRICHMENT && ! $this->isCompatible($repetition->activity, $user))
+        $typeAllowed = match ($type) {
+            ActivityType::ENRICHMENT => $this->isCompatible($repetition->activity, $user),
+            ActivityType::REMEDIAL => $fromSchedule,
+        };
+        if (! $typeAllowed
             || $repetition->repetitionSlots->isEmpty()
             || ($slotId !== null && ! $repetition->repetitionSlots->contains('schedule_slot_id', $slotId))) {
             throw ValidationException::withMessages(['selection' => 'Questo corso non è disponibile per la tua scelta.']);

@@ -35,6 +35,7 @@ class SchoolClass extends Model
         ];
     }
 
+    /** @param Builder<static> $query */
     #[Scope]
     protected function forTrack(Builder $query, Track $track): void
     {

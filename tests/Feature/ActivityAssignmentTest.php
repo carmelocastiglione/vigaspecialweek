@@ -21,6 +21,23 @@ beforeEach(function () {
     $this->seed(RoleAndPermissionSeeder::class);
 });
 
+it('reports a missing schedule slot while checking conflicts', function (bool $missingCandidate) {
+    $candidate = ActivityRepetitionSlot::factory()->create();
+    $existing = ActivityRepetitionSlot::factory()->create();
+    $repetition = $candidate->activityRepetition;
+    $assigned = $existing->activityRepetition;
+    $repetition->setRelation('repetitionSlots', collect([$candidate]));
+    $assigned->setRelation('repetitionSlots', collect([$existing]));
+    $missing = $missingCandidate ? $candidate : $existing;
+    $missing->setRelation('scheduleSlot', null);
+
+    expect(fn () => app(ActivityAssignmentService::class)->conflictingSlots($repetition, collect([$assigned])))
+        ->toThrow(LogicException::class, "Slot orario {$missing->schedule_slot_id} non disponibile.");
+})->with([
+    'candidate slot missing' => [true],
+    'assigned slot missing' => [false],
+]);
+
 it('allows a student to request and cancel an assignment without reserving a course', function () {
     app(SettingsService::class)->set(SettingsService::COURSE_SELECTION_PUBLISHED, true);
     $student = User::factory()->create();

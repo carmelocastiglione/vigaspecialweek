@@ -71,16 +71,19 @@ class Activity extends Model
         ];
     }
 
+    /** @return BelongsTo<User, $this> */
     public function user(): BelongsTo
     {
         return $this->belongsTo(User::class);
     }
 
+    /** @return BelongsTo<User, $this> */
     public function secondaryUser(): BelongsTo
     {
         return $this->belongsTo(User::class, 'secondary_user_id');
     }
 
+    /** @return BelongsToMany<User, $this> */
     public function likedByUsers(): BelongsToMany
     {
         return $this->belongsToMany(User::class, 'activity_likes')->withTimestamps();
@@ -98,17 +101,23 @@ class Activity extends Model
         ], ['activity_id', 'user_id'], ['user_id']);
     }
 
-    /** Non si può chiamare `repetitions`: esiste già la colonna omonima. */
+    /**
+     * Non si può chiamare `repetitions`: esiste già la colonna omonima.
+     *
+     * @return HasMany<ActivityRepetition, $this>
+     */
     public function activityRepetitions(): HasMany
     {
         return $this->hasMany(ActivityRepetition::class);
     }
 
+    /** @return HasOne<RemedialActivity, $this> */
     public function remedialActivity(): HasOne
     {
         return $this->hasOne(RemedialActivity::class);
     }
 
+    /** @return HasOne<EnrichmentActivity, $this> */
     public function enrichmentActivity(): HasOne
     {
         return $this->hasOne(EnrichmentActivity::class);

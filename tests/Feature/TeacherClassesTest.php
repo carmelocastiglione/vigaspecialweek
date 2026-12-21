@@ -76,7 +76,8 @@ it('shows only the teacher assignments with the correct student counts and links
 
 it('shows the assigned class students in surname order without students from other classes', function () {
     $teacher = teacherForClasses();
-    $schoolClass = SchoolClass::factory()->create(['description' => '1A']);
+    $schoolClass = SchoolClass::factory()->create(['description' => '1A', 'year' => 1, 'section' => 'A']);
+    $otherClass = SchoolClass::factory()->create(['description' => '2B', 'year' => 2, 'section' => 'B']);
     $subject = Subject::factory()->create(['description' => 'Matematica']);
     $assignment = classAssignment($teacher, $schoolClass, $subject);
     $first = User::factory()->create(['name' => 'Anna', 'surname' => 'Bianchi']);
@@ -84,7 +85,7 @@ it('shows the assigned class students in surname order without students from oth
     $other = User::factory()->create(['name' => 'Paolo', 'surname' => 'Verdi']);
     StudentProfile::factory()->create(['user_id' => $second->id, 'school_class_id' => $schoolClass->id]);
     StudentProfile::factory()->create(['user_id' => $first->id, 'school_class_id' => $schoolClass->id]);
-    StudentProfile::factory()->create(['user_id' => $other->id]);
+    StudentProfile::factory()->create(['user_id' => $other->id, 'school_class_id' => $otherClass->id]);
 
     $this->actingAs($teacher->user)->get(route('teacher.classes.show', $assignment))
         ->assertSee('1A')

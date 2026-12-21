@@ -31,6 +31,9 @@ use Spatie\Permission\Guard;
 use Spatie\Permission\Models\Role;
 use Spatie\Permission\PermissionRegistrar;
 
+/**
+ * @phpstan-type ImportResult array{total: int, valid: int, inserted: int, updated: int, errors: array<int, string>, preview: list<array{record: int, id: string, description: string}>}
+ */
 class CsvImportService
 {
     private const ACTIVITY_HEADERS = ['id_corso', 'tipo_corso', 'id_cat_corso', 'titolo', 'descrizione', 'destinatari', 'esterno', 'id_materia', 'anno', 'indirizzo', 'prog_rip', 'id_docente', 'id_docente2', 'max_iscritti', 'tipo_aula', 'durata_totale', 'note_pub'];
@@ -84,13 +87,14 @@ class CsvImportService
         ],
     ];
 
+    /** @return non-empty-list<string> */
     public function headers(string $type): array
     {
         return $this->definition($type)['headers'];
     }
 
     /**
-     * @return array{total: int, valid: int, inserted: int, updated: int, errors: array<int, string>, preview: array<int, array{record: int, id: string, description: string}>}
+     * @return ImportResult
      */
     public function process(string $type, string $path, bool $import = false): array
     {
@@ -339,6 +343,7 @@ class CsvImportService
 
     /**
      * @param  array<int, array{teacher_profile_id: int, school_class_id: int, subject_id: int}>  $batch
+     * @param  ImportResult  $result
      */
     private function saveAssignmentBatch(array $batch, array &$result): void
     {
@@ -360,6 +365,11 @@ class CsvImportService
         );
     }
 
+    /**
+     * @param  class-string<Model>  $model
+     * @param  non-empty-list<array<string, mixed>>  $batch
+     * @param  ImportResult  $result
+     */
     private function saveBatch(string $model, array $batch, array &$result): void
     {
         $existing = $model::query()->whereIn('internal_id', array_column($batch, 'internal_id'))->count();
@@ -512,6 +522,7 @@ class CsvImportService
         );
     }
 
+    /** @return array{model: class-string<Model>, headers: non-empty-list<string>, activity_type?: ActivityType} */
     private function definition(string $type): array
     {
         if (! isset(self::DEFINITIONS[$type])) {
