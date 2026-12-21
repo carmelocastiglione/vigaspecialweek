@@ -5,6 +5,7 @@ use App\Models\Activity;
 use App\Models\Faq;
 use App\Models\User;
 use App\Services\SettingsService;
+use Database\Seeders\RoleAndPermissionSeeder;
 
 test('la homepage è accessibile a tutti', function () {
     $response = $this->get(route('home'));
@@ -31,12 +32,23 @@ test('guest users vedono il link attività disponibili', function () {
     $response->assertSeeText('Attività disponibili');
 });
 
-test('i pulsanti delle attività nella homepage portano alla pagina studenti', function () {
+test('i pulsanti delle attività nella homepage portano al catalogo pubblico per gli ospiti', function () {
     app(SettingsService::class)->set(SettingsService::LIKES_PUBLISHED, true);
     $response = $this->get(route('home'));
 
-    expect(substr_count($response->getContent(), 'href="'.route('student.activities').'"'))->toBe(2);
+    expect(substr_count($response->getContent(), 'href="'.route('public.activities').'"'))->toBe(2);
     $response->assertDontSee('href="'.route('activities.index').'"', escape: false);
+});
+
+test('i pulsanti delle attività nella homepage portano alla pagina studenti per gli studenti', function () {
+    $this->seed(RoleAndPermissionSeeder::class);
+    app(SettingsService::class)->set(SettingsService::LIKES_PUBLISHED, true);
+    $student = User::factory()->create();
+    $student->assignRole('student');
+
+    $response = $this->actingAs($student)->get(route('home'));
+
+    expect(substr_count($response->getContent(), 'href="'.route('student.activities').'"'))->toBe(2);
 });
 
 test('utenti autenticati vedono il link dashboard', function () {

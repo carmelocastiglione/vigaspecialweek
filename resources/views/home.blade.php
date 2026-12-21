@@ -1,4 +1,5 @@
 <x-layouts::home :title="'Benvenuto'">
+  @php($activityRoute = auth()->user()?->hasRole('student') ? 'student.activities' : 'public.activities')
   <!-- Hero Section -->
   <div class="min-h-screen relative overflow-hidden bg-gradient-to-b from-slate-950 via-purple-950 to-slate-900">
     <!-- Background Elements -->
@@ -53,8 +54,8 @@
               </a>
             @endauth
 
-            @if ($likesPublished && Route::has('student.activities'))
-              <a href="{{ route('student.activities') }}" class="px-8 py-4 text-base font-semibold rounded-lg border-2 border-purple-400 text-purple-300 hover:bg-purple-400/10 transition-all">
+            @if ($likesPublished && Route::has($activityRoute))
+              <a href="{{ route($activityRoute) }}" class="px-8 py-4 text-base font-semibold rounded-lg border-2 border-purple-400 text-purple-300 hover:bg-purple-400/10 transition-all">
                 Scopri le attività
               </a>
             @endif
@@ -152,8 +153,8 @@
 
       <!-- CTA Button -->
       <div class="mt-16 text-center">
-        @if ($likesPublished && Route::has('student.activities'))
-          <a href="{{ route('student.activities') }}" class="inline-flex items-center justify-center px-8 py-4 text-base font-semibold rounded-lg bg-gradient-to-r from-purple-600 to-pink-600 text-white hover:from-purple-700 hover:to-pink-700 transition-all shadow-lg hover:shadow-2xl">
+        @if ($likesPublished && Route::has($activityRoute))
+          <a href="{{ route($activityRoute) }}" class="inline-flex items-center justify-center px-8 py-4 text-base font-semibold rounded-lg bg-gradient-to-r from-purple-600 to-pink-600 text-white hover:from-purple-700 hover:to-pink-700 transition-all shadow-lg hover:shadow-2xl">
             Visualizza tutte le attività
           </a>
         @endif
