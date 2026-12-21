@@ -29,6 +29,9 @@ Route::post('/impersonation/stop', [ImpersonationController::class, 'destroy'])
     ->middleware('auth')
     ->name('admin.impersonate.stop');
 
+Route::livewire('/activities', 'pages::student.activities')->name('public.activities');
+Route::livewire('/activities/{activity}', 'pages::student.activity-details')->name('public.activities.show');
+
 Route::middleware(['auth', 'verified', 'role:student'])->group(function () {
     Route::livewire('/student/course-selection', 'pages::student.course-selection')->name('student.course-selection');
     Route::livewire('/student/schedule', 'pages::student.schedule')->name('student.schedule');

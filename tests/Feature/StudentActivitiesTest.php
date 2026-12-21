@@ -20,6 +20,98 @@ beforeEach(function () {
     app(SettingsService::class)->set(SettingsService::LIKES_PUBLISHED, true);
 });
 
+it('allows guests and non-students to browse enrichment activities and their details without favorites', function (?string $role) {
+    if ($role !== null) {
+        $user = User::factory()->create();
+        $user->assignRole($role);
+        $this->actingAs($user);
+    }
+
+    $activity = Activity::factory()->create([
+        'title' => 'Attività pubblica',
+        'description' => 'Descrizione pubblica',
+        'track_group' => TrackGroup::TRIENNIO,
+    ]);
+    $remedial = Activity::factory()->create(['title' => 'Rinforzo riservato', 'activity_type' => ActivityType::REMEDIAL]);
+
+    $this->get(route('public.activities'))
+        ->assertOk()
+        ->assertSee('Attività pubblica')
+        ->assertDontSee('Rinforzo riservato')
+        ->assertSee(route('public.activities.show', $activity))
+        ->assertDontSee('Mostra solo le attività che mi piacciono')
+        ->assertDontSee('Metti like');
+    $this->get(route('public.activities.show', $activity))
+        ->assertOk()
+        ->assertSee('Descrizione pubblica')
+        ->assertDontSee('Aggiungi ai preferiti')
+        ->assertSee(route('public.activities'));
+    $this->get(route('public.activities.show', $remedial))->assertForbidden();
+})->with([null, 'teacher', 'admin']);
+
+it('redirects students from the public catalog to their student pages', function () {
+    $student = User::factory()->create();
+    $student->assignRole('student');
+    $activity = Activity::factory()->create();
+
+    $this->actingAs($student)->get(route('public.activities'))->assertRedirect(route('student.activities'));
+    $this->get(route('public.activities.show', $activity))->assertRedirect(route('student.activities.show', $activity));
+    $this->get(route('student.activities'))->assertOk()->assertSee(route('student.activities.show', $activity));
+});
+
+it('rejects favorite actions and the favorites filter for guests and non-students', function (?string $role) {
+    if ($role !== null) {
+        $user = User::factory()->create();
+        $user->assignRole($role);
+        Livewire::actingAs($user);
+    }
+    $activity = Activity::factory()->create();
+
+    Livewire::test('pages::student.activities')->set('showLikedOnly', true)->assertForbidden();
+    Livewire::test('pages::student.activities')->call('unlike', $activity)->assertForbidden();
+    Livewire::test('pages::student.activity-details', ['activity' => $activity])->call('like')->assertForbidden();
+    Livewire::test('activity-like-button', ['activity' => $activity, 'likedByCurrentUser' => false])->call('like')->assertForbidden();
+    $this->assertDatabaseCount('activity_likes', 0);
+})->with([null, 'teacher', 'admin']);
+
+it('blocks public catalog pages and stale public requests when likes are unpublished', function () {
+    $activity = Activity::factory()->create();
+    $page = Livewire::test('pages::student.activities');
+    $details = Livewire::test('pages::student.activity-details', ['activity' => $activity]);
+
+    app(SettingsService::class)->set(SettingsService::LIKES_PUBLISHED, false);
+
+    $this->get(route('public.activities'))->assertForbidden();
+    $this->get(route('public.activities.show', $activity))->assertForbidden();
+    $page->set('search', 'test')->assertForbidden();
+    $details->call('like')->assertForbidden();
+});
+
+it('rejects favorite actions after the student role is revoked', function () {
+    $student = User::factory()->create();
+    $student->assignRole('student');
+    $activity = Activity::factory()->create();
+    $page = Livewire::actingAs($student)->test('pages::student.activity-details', ['activity' => $activity]);
+
+    $student->removeRole('student');
+    $student->unsetRelation('roles');
+
+    $page->call('like')->assertForbidden();
+    $this->assertDatabaseCount('activity_likes', 0);
+});
+
+it('filters the public catalog without requiring a student profile', function () {
+    Activity::factory()->create(['title' => 'Biennio artistico', 'track_group' => TrackGroup::BIENNIO]);
+    Activity::factory()->create(['title' => 'Triennio scientifico', 'track_group' => TrackGroup::TRIENNIO]);
+
+    Livewire::test('pages::student.activities')
+        ->set('beneficiaries', TrackGroup::TRIENNIO->value)
+        ->assertSee('Triennio scientifico')
+        ->assertDontSee('Biennio artistico')
+        ->set('search', 'inesistente')
+        ->assertDontSee('Triennio scientifico');
+});
+
 it('allows students to access enrichment activities only', function (string $role, ActivityType $activityType, bool $canAccess) {
     $user = User::factory()->create();
     $user->assignRole($role);

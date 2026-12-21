@@ -1,5 +1,8 @@
 # Changelog
 
+2026-12-21:
+- Il pulsante "Scopri le attività" adesso mostra le attività anche agli utenti non loggati
+
 2026-12-16:
 - Nella dashboard docenti sono visibili tutte le assegnazioni, non solo le ultime 5.
 

@@ -1,8 +1,10 @@
 <?php
 
+use App\Enums\ActivityType;
 use App\Models\Activity;
 use App\Models\User;
 use App\Services\SettingsService;
+use Illuminate\Contracts\View\View;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Gate;
 use Livewire\Component;
@@ -18,8 +20,13 @@ new class extends Component
 
     public function mount(Activity $activity): void
     {
-        Gate::authorize('viewStudentActivity', $activity);
+        if (request()->routeIs('public.activities.show') && Auth::user()?->hasRole('student')) {
+            $this->redirectRoute('student.activities.show', ['activity' => $activity]);
 
+            return;
+        }
+
+        $this->authorizeViewing($activity);
         $this->activity = $activity;
     }
 
@@ -39,13 +46,30 @@ new class extends Component
 
     public function with(): array
     {
-        Gate::authorize('viewStudentActivity', $this->activity);
+        $this->authorizeViewing($this->activity);
 
         $this->activity->loadMissing(['user', 'secondaryUser', 'enrichmentActivity.category']);
+        $user = Auth::user();
+        $isStudent = $user instanceof User && $user->hasRole('student');
 
         return [
-            'likedByCurrentUser' => $this->activity->likedByUsers()->whereKey($this->currentUser()->id)->exists(),
+            'isStudent' => $isStudent,
+            'likedByCurrentUser' => $isStudent && $this->activity->likedByUsers()->whereKey($user->id)->exists(),
         ];
+    }
+
+    public function render(): View
+    {
+        return $this->view()->layout(Auth::check() ? 'layouts::app' : 'layouts::home');
+    }
+
+    private function authorizeViewing(Activity $activity): void
+    {
+        abort_unless($activity->activity_type === ActivityType::ENRICHMENT, 403);
+
+        if (Auth::user()?->hasRole('student')) {
+            Gate::authorize('viewStudentActivity', $activity);
+        }
     }
 
     private function currentUser(): User
@@ -59,9 +83,9 @@ new class extends Component
 };
 ?>
 
-<div class="flex flex-col gap-6">
+<div @class(['flex flex-col gap-6', 'mx-auto max-w-7xl px-6 py-10' => auth()->guest()])>
     <div>
-        <flux:link :href="route('student.activities')" wire:navigate>
+        <flux:link :href="route($isStudent ? 'student.activities' : 'public.activities')" wire:navigate>
             Torna alle attività
         </flux:link>
     </div>
@@ -130,14 +154,16 @@ new class extends Component
             <flux:text class="whitespace-pre-line">{{ filled($activity->note) ? $activity->note : 'Nessuna nota disponibile.' }}</flux:text>
         </div>
 
-        <flux:button
-            type="button"
-            :variant="$likedByCurrentUser ? 'filled' : 'primary'"
-            wire:click.preserve-scroll="{{ $likedByCurrentUser ? 'unlike' : 'like' }}"
-            wire:loading.attr="disabled"
-            wire:target="like,unlike"
-        >
-            {{ $likedByCurrentUser ? 'Rimuovi dai preferiti' : 'Aggiungi ai preferiti' }}
-        </flux:button>
+        @if ($isStudent)
+            <flux:button
+                type="button"
+                :variant="$likedByCurrentUser ? 'filled' : 'primary'"
+                wire:click.preserve-scroll="{{ $likedByCurrentUser ? 'unlike' : 'like' }}"
+                wire:loading.attr="disabled"
+                wire:target="like,unlike"
+            >
+                {{ $likedByCurrentUser ? 'Rimuovi dai preferiti' : 'Aggiungi ai preferiti' }}
+            </flux:button>
+        @endif
     </flux:card>
 </div>
