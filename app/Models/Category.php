@@ -2,10 +2,11 @@
 
 namespace App\Models;
 
+use Carbon\Carbon;
+use Database\Factories\CategoryFactory;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
-use Carbon\Carbon; 
 
 /**
  * @property string|null $internal_id
@@ -15,8 +16,8 @@ use Carbon\Carbon;
  */
 #[Fillable(['internal_id', 'description'])]
 
-class Category extends Model  
+class Category extends Model
 {
+    /** @use HasFactory<CategoryFactory> */
     use HasFactory;
-
 }

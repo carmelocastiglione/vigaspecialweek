@@ -68,6 +68,7 @@ class ActivityRepetitionSlot extends Model
         return $this->belongsTo(User::class, 'secondary_user_id');
     }
 
+    /** @param Builder<static> $query */
     #[Scope]
     protected function forTeacher(Builder $query, int $teacherId): void
     {

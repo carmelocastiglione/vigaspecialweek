@@ -44,6 +44,7 @@ class User extends Authenticatable implements PasskeyUser
     /** @use HasFactory<UserFactory> */
     use HasFactory, HasRoles, Notifiable, PasskeyAuthenticatable, TwoFactorAuthenticatable;
 
+    /** @param Builder<static> $query */
     #[Scope]
     protected function teachers(Builder $query): void
     {
@@ -64,6 +65,7 @@ class User extends Authenticatable implements PasskeyUser
         ];
     }
 
+    /** @return BelongsToMany<Activity, $this> */
     public function likedActivities(): BelongsToMany
     {
         return $this->belongsToMany(Activity::class, 'activity_likes')->withTimestamps();
